@@ -7,7 +7,7 @@ Es un único `.exe` para Windows, sin instalación ni dependencias, que funciona
 ## Uso rápido
 
 1. Instala [VirtualBox](https://www.virtualbox.org/) (MapaVBox usa su `VBoxManage`).
-2. Ejecuta `MapaVBox.exe`. Se abre el navegador con el mapa.
+2. Descarga **[MapaVBox.exe](https://github.com/sgalsant/mapavbox/releases/latest/download/MapaVBox.exe)** (última versión; todas en [Releases](https://github.com/sgalsant/mapavbox/releases)) y ejecútalo. Se abre el navegador con el mapa.
 3. Marca a la izquierda las máquinas que quieres ver. Pulsa una para ver y editar sus tarjetas de red.
 4. Deja abierta la ventana negra mientras lo uses; ciérrala para salir.
 
