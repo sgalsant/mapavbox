@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.3** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.4** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -23,7 +23,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `nic.go` tarjetas de red · `vmedit.go` nombre/descripción/CPU/RAM · `power.go` encendido y ventana al frente
 - `plan.go` `runPlan`/`runPlanBackup` (copia del .vbox antes de cada cambio; si no hay copia, no hay cambio)
 - `backup.go` copias y restauración (unregister → copiar → register, con vuelta atrás)
-- `forwards.go` reenvío de puertos · `ssh.go` (+`_windows`) SSH con DPAPI, Windows Terminal, SSH_ASKPASS
+- `forwards.go` reenvío de puertos · `portfwd.go` crear/quitar reglas y comprobar el puerto del PC (`/api/forward`) · `ssh.go` (+`_windows`) SSH con DPAPI, Windows Terminal, SSH_ASKPASS
 - `maps.go` mapas (`appDir()` = %AppData%\MapaVBox) · `config.go` ruta de VBoxManage · `search.go` búsqueda en disco
 - `events.go` avisos en vivo (SSE; vigila mtime de VirtualBox.xml y .vbox) · `hoststats.go` CPU/RAM
 - `*_windows.go` / `*_other.go`: código específico de cada sistema

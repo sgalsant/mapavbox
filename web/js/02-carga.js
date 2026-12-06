@@ -27,6 +27,10 @@ async function loadDetails(quiet, fresh){
   try{
     const j = await api("/api/details?ids="+ids.join(",")+(fresh?"&fresh=1":""));
     if (j.ok){
+      // While a VM is starting, showvminfo may fail for a moment (session locked):
+      // keep its previous details instead of dropping it from the map.
+      const prev = new Map((data.vms||[]).filter(v=>v&&v.name).map(v=>[v.uuid, v]));
+      j.vms = (j.vms||[]).map(v => (!v || !v.name) && prev.has(v&&v.uuid) ? prev.get(v.uuid) : v);
       data = j;
       if (j.host && j.host.version) $("#vver").textContent = "VirtualBox " + j.host.version.split("r")[0];
       afterData(quiet);
@@ -41,5 +45,5 @@ function afterData(quiet){
   if (sel && sel!=="host" && sel!=="settings" && !sel.startsWith("bak:") && !nodeById.has(sel)) sel = null;
   if (added===2 || (added && !quiet) || needFit){ fitView(); needFit=false; }
   renderGraph(); renderEmpty(); renderDock(); renderSidebar();
-  if (!(quiet && (editing||hwDraft||infoEdit||sel==="settings"))) renderInspector();
+  if (!(quiet && (editing||hwDraft||infoEdit||fwdDraft||sel==="settings"))) renderInspector();
 }

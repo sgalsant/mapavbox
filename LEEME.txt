@@ -1,4 +1,4 @@
-MapaVBox 2.3 — Mapa de red de VirtualBox
+MapaVBox 2.4 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,25 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 2.4 (crear reenvíos de puertos, SSH y web desde el mapa)
+- «Reenvío de puertos» en el panel de la máquina: botones «+ SSH», «+ HTTP» y
+  «+ HTTPS» para crear la regla (22, 80 y 443 de la máquina) y papelera para
+  quitarla. Con la máquina apagada usa «modifyvm --natpfN» y encendida
+  «controlvm natpfN» (se aplica al momento). Copia del .vbox antes de cambiar.
+- Sugiere un puerto del PC libre (desde 2222, 8080 u 8443) y comprueba el que
+  escribas: que no lo use otra regla (de cualquier máquina o Red NAT), ni otro
+  programa, ni esté reservado por Windows (Hyper-V, WSL y Docker reservan
+  rangos que netstat no muestra). Las reglas escuchan solo en 127.0.0.1.
+- Al iniciar una máquina, avisa si alguno de sus reenvíos no va a funcionar
+  porque su puerto ya está ocupado (se puede arrancar igualmente).
+- Botones en la caja de la máquina del mapa: «>_ SSH» abre la sesión SSH y
+  «↗ WEB» abre en el navegador su web reenviada (80, 443, 8080, 8443 o con
+  «http»/«https»/«web» en el nombre; si hay varias, prefiere la HTTPS).
+  En el panel, cada regla web tiene su botón «Abrir web».
+- Corregido: al iniciar una máquina desaparecía un instante del mapa.
+- Corregido: con Windows Terminal 1.25 «Abrir SSH» fallaba con «El sistema no
+  puede encontrar el archivo especificado» (ahora se lanza con un .cmd temporal).
 
 Novedades 2.3 (refactorización, sin cambios de funcionamiento)
 - Código reorganizado por responsabilidades (ver «Estructura del código»).
@@ -191,6 +210,7 @@ Estructura del código
   power.go       encendido y ventana        plan.go    ejecución de comandos + copia
   backup.go      copias del .vbox            perms.go   permisos del usuario
   forwards.go    reenvío de puertos          ssh.go     sesiones SSH (+ _windows/_other)
+  portfwd.go     crear/quitar reenvíos y comprobar que el puerto del PC está libre
   maps.go        mapas guardados             config.go  ruta de VBoxManage
   search.go      búsqueda en disco           events.go  avisos en vivo
   hoststats.go   uso de CPU/RAM              *_windows.go / *_other.go: código de cada sistema

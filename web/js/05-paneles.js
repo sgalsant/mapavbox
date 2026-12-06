@@ -18,7 +18,7 @@ function renderSidebar(){
 }
 $("#vmlist").addEventListener("click", e=>{
   const b=e.target.closest("[data-bak]"); if (!b) return;
-  sel="bak:"+b.dataset.bak; editing=null; hwDraft=null; infoEdit=null; renderGraph(); renderInspector();
+  sel="bak:"+b.dataset.bak; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector();
 });
 $("#vmlist").addEventListener("change", e=>{
   const id=e.target.dataset.vm; if (!id) return;

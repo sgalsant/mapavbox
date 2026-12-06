@@ -3,7 +3,7 @@
 
 /* ---------- Ajustes: ruta de VBoxManage ---------- */
 let setDraft = null;
-function openSettings(){ sel="settings"; editing=null; hwDraft=null; infoEdit=null; renderGraph(); renderInspector(); }
+function openSettings(){ sel="settings"; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); }
 $("#bSettings").onclick = ()=>{ sel==="settings" ? (sel=null, renderInspector()) : openSettings(); };
 async function settingsPanel(){
   const el=$("#insp");

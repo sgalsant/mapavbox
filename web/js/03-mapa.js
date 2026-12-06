@@ -155,7 +155,7 @@ function svgContent(exp){
            `<text x="52" y="25" font-family="${FONT}" font-size="13.5" font-weight="700" fill="#0F172A">${esc(trunc(vm.name,19))}</text>`+
            `<circle cx="56" cy="40" r="3.6" fill="${sc}"/>`+
            `<text x="64" y="44" font-family="${FONT}" font-size="11" fill="#64748B">${esc(trunc(stLabel(vm.state)+(vm.osType?" · "+osShort(vm.osType):""),21))}</text>`+
-           `<text x="52" y="62" font-family="${MONO}" font-size="10.5" fill="#334155">${vm.cpus||"?"} vCPU · ${esc(fmtMem(vm.memory))}${(vm.forwards||[]).some(isSSHf)?' · <tspan fill="#0D9488" font-weight="700">SSH</tspan>':" RAM"}</text>`;
+           `<text x="52" y="62" font-family="${MONO}" font-size="10.5" fill="#334155">${vm.cpus||"?"} vCPU · ${esc(fmtMem(vm.memory))} RAM</text>`;
     } else {
       const ty=T[n.type]||T.generic, col=ty.color, missing = isMissing(n);
       const rx = n.type==="nat"? 12 : n.h/2;
@@ -173,6 +173,24 @@ function svgContent(exp){
     if (n.kind==="vm" && !exp){
       const ok = isOff(n.vm.state) && canWrite(n.vm) && (n.vm.nics||[]).some(x=>x.type==="none");
       g += `<g data-port="${esc(n.id)}" style="cursor:${ok?"crosshair":"not-allowed"}"><title>${ok?"Arrastra hasta una red para conectar una tarjeta nueva (o hasta otra máquina para unirlas con una red interna)":!canWrite(n.vm)?"Solo lectura para tu usuario":!isOff(n.vm.state)?"Apaga la máquina para añadir tarjetas":"No quedan huecos para más tarjetas"}</title><circle cx="${n.w}" cy="${n.h/2}" r="10" fill="${ok?"#0F172A":"#CBD5E1"}" stroke="#fff" stroke-width="2"/><path d="M${n.w-4.5} ${n.h/2}h9M${n.w} ${n.h/2-4.5}v9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>`;
+    }
+    const sshIdx = n.kind==="vm" && !exp ? (n.vm.forwards||[]).findIndex(isSSHf) : -1;
+    if (sshIdx>=0){
+      const live=isLive(n.vm.state), f=n.vm.forwards[sshIdx], bx=n.w-84, by=n.h-9;
+      g += `<g data-sshbtn="${esc(n.vm.uuid)}|${sshIdx}" style="cursor:${live?"pointer":"not-allowed"}"><title>${live?`Abrir SSH (puerto ${+f.hostPort} del PC → ${+f.guestPort} de la máquina)`:"Arranca la máquina para abrir SSH"}</title>`+
+           `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#0D9488":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
+           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">&gt;_ SSH</text></g>`;
+    }
+    // Si hay varias webs, se prefiere la HTTPS (el 80 suele redirigir al 443 del PC, que no es el reenviado)
+    const webF = n.kind==="vm" && !exp ? (n.vm.forwards||[]) : [];
+    const httpsIdx = webF.findIndex(f=>isWebf(f) && webURL(f).startsWith("https"));
+    const webIdx = httpsIdx>=0 ? httpsIdx : webF.findIndex(isWebf);
+    if (webIdx>=0){
+      const live=isLive(n.vm.state), f=n.vm.forwards[webIdx], bx=n.w-(sshIdx>=0?142:84), by=n.h-9;
+      const more=(n.vm.forwards||[]).filter(isWebf).length-1;
+      g += `<g data-webbtn="${esc(n.vm.uuid)}|${webIdx}" style="cursor:${live?"pointer":"not-allowed"}"><title>${live?`Abrir ${esc(webURL(f))} en el navegador (puerto ${f.guestPort} de la máquina)${more?`\nHay ${more} web más: ábrelas desde «Reenvío de puertos» en el panel derecho`:""}`:"Arranca la máquina para abrir su web"}</title>`+
+           `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#7C3AED":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
+           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">↗ WEB</text></g>`;
     }
     if (n.kind==="vm" && !canWrite(n.vm)){
       g += `<g transform="translate(${n.w-22},${n.h-24})"><title>Solo lectura para tu usuario</title><path d="M3 8 V5.5 a4 4 0 0 1 8 0 V8" fill="none" stroke="#B91C1C" stroke-width="1.8"/><rect x="1" y="8" width="12" height="9" rx="2" fill="#B91C1C"/></g>`;

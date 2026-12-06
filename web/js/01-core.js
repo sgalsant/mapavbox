@@ -51,6 +51,7 @@ const runningIds = () => vmList.filter(v=>v.state==="running").map(v=>v.uuid);
 let hwDraft = null, hostStats = null, hostRunning = null;
 let me = null; // usuario de Windows
 let infoEdit = null; // edición de nombre y descripción
+let fwdDraft = null; // nueva regla de reenvío de puertos
 const canWrite = vm => vm.writable !== false;
 let data = {vms:[], host:{bridged:[],hostonly:[],natnets:[],intnets:[]}};
 let nodes = [], edges = [], nodeById = new Map();
@@ -74,6 +75,15 @@ const stColor = s => (STATE[s]||[0,"#94A3B8"])[1];
 const isOff = s => s==="poweroff" || s==="aborted" || s==="aborted-saved";
 const isLive = s => s==="running" || s==="paused";
 const isSSHf = f => f.proto==="tcp" && (f.guestPort===22 || /ssh/i.test(f.name));
+const isWebf = f => f.proto==="tcp" && !isSSHf(f) && ([80,443,8080,8443].includes(f.guestPort) || /https?|web/i.test(f.name));
+const fwdHost = f => (f.hostIP && f.hostIP!=="0.0.0.0") ? f.hostIP : "127.0.0.1";
+const webURL = f => ([443,8443].includes(f.guestPort) || /https/i.test(f.name) ? "https" : "http") + "://" + fwdHost(f) + ":" + f.hostPort + "/";
+function openWeb(uuid, idx){
+  const vm = data.vms.find(v=>v.uuid===uuid), f = vm && (vm.forwards||[])[idx]; if (!f) return;
+  if (!isLive(vm.state)){ toast(`«${vm.name}» está ${stLabel(vm.state).toLowerCase()}: arráncala para abrir su web`); return; }
+  window.open(webURL(f), "_blank", "noopener");
+  toast("Abriendo " + webURL(f) + (webURL(f).startsWith("https") ? " · si el certificado es autofirmado, el navegador avisará" : ""));
+}
 const fmtMem = mb => !mb ? "?" : mb>=1024 ? (mb/1024).toFixed(mb%1024?1:0).replace(".",",")+" GB" : mb+" MB";
 
 /* ---------- API ---------- */

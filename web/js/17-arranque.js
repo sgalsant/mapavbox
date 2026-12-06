@@ -11,7 +11,7 @@
   let lastPoll = 0;
   setInterval(async ()=>{
     const every = live ? 15000 : 6000;
-    if (document.hidden || drag || editing || hwDraft || infoEdit || Date.now()-lastPoll < every) return;
+    if (document.hidden || drag || editing || hwDraft || infoEdit || fwdDraft || Date.now()-lastPoll < every) return;
     lastPoll = Date.now();
     await loadVMs(); await loadDetails(true);
   }, 1000);

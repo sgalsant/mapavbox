@@ -16,7 +16,7 @@ function startLive(){
       if (drag) return;
       await loadVMs(); await loadDetails(true);
       // tras encender, las IPs tardan en llegar: un repaso extra
-      setTimeout(()=>{ if (!drag && !editing && !hwDraft && !infoEdit) loadDetails(true); }, 8000);
+      setTimeout(()=>{ if (!drag && !editing && !hwDraft && !infoEdit && !fwdDraft) loadDetails(true); }, 8000);
     }, 250);
   };
 }

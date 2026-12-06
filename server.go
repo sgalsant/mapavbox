@@ -80,6 +80,7 @@ func routes() *http.ServeMux {
 		"/api/power":      handlePower,
 		"/api/focus":      handleFocus,
 		"/api/ssh":        handleSSH,
+		"/api/forward":    handleForward,
 		// copias de seguridad
 		"/api/backups":     handleBackups,
 		"/api/restore":     handleRestore,

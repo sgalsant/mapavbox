@@ -10,6 +10,9 @@ cv.addEventListener("pointerdown", ev=>{
   const nEl=ev.target.closest("[data-node]"), eEl=ev.target.closest("[data-edge]");
   const pEl=ev.target.closest("[data-port]"), lEl=ev.target.closest("[data-elabel]");
   cv.setPointerCapture(ev.pointerId);
+  const sEl=ev.target.closest("[data-sshbtn]"), wEl=ev.target.closest("[data-webbtn]");
+  if (sEl){ drag={kind:"ssh", ref:sEl.dataset.sshbtn, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
+  if (wEl){ drag={kind:"web", ref:wEl.dataset.webbtn, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
   if (pEl){ drag={kind:"connect", id:pEl.dataset.port, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
   if (lEl){ const e=edges.find(x=>x.id===lEl.dataset.elabel); if (e){ drag={kind:"rewire", edge:e.id, e, sx:ev.clientX, sy:ev.clientY, moved:false, vx:view.x, vy:view.y}; return; } }
   if (nEl){ const id=nEl.dataset.node, w=toWorld(ev); drag={kind:"node", id, dx:w.x-pos[id].x, dy:w.y-pos[id].y, sx:ev.clientX, sy:ev.clientY, moved:false}; }
@@ -18,13 +21,21 @@ cv.addEventListener("pointerdown", ev=>{
 cv.addEventListener("pointermove", ev=>{
   if (!drag) return;
   if (Math.hypot(ev.clientX-drag.sx, ev.clientY-drag.sy)>4) drag.moved=true;
-  if (!drag.moved) return;
+  if (!drag.moved || drag.kind==="ssh" || drag.kind==="web") return;
   if (drag.kind==="connect" || drag.kind==="rewire"){ wireMove(ev); return; }
   if (drag.kind==="node"){ const w=toWorld(ev); pos[drag.id]={x:w.x-drag.dx, y:w.y-drag.dy}; renderGraph(); }
   else { cv.classList.add("panning"); view.x=drag.vx+ev.clientX-drag.sx; view.y=drag.vy+ev.clientY-drag.sy; applyView(); }
 });
 cv.addEventListener("pointerup", ev=>{
   if (!drag) return; const d=drag; drag=null; cv.classList.remove("panning");
+  if (d.kind==="ssh"){
+    if (d.moved) return;
+    const [u,i]=d.ref.split("|"), vm=data.vms.find(v=>v.uuid===u);
+    if (vm && isLive(vm.state)) openSSH(u, +i);
+    else if (vm) toast(`«${vm.name}» está ${stLabel(vm.state).toLowerCase()}: arráncala para abrir SSH`);
+    return;
+  }
+  if (d.kind==="web"){ if (!d.moved){ const [u,i]=d.ref.split("|"); openWeb(u, +i); } return; }
   if (d.kind==="connect" || d.kind==="rewire"){
     wireEnd();
     if (d.moved){ wireDrop(d, ev); return; }
@@ -32,7 +43,7 @@ cv.addEventListener("pointerup", ev=>{
   }
   if (d.kind==="node" && d.moved){ savePos(); return; }
   if (d.moved) return;
-  hwDraft=null; infoEdit=null;
+  hwDraft=null; infoEdit=null; fwdDraft=null;
   if (d.kind==="node"){
     const now = Date.now();
     if (lastClick.id===d.id && now-lastClick.t < 450){ lastClick={id:null,t:0}; nodeDoubleClick(d.id); return; }
@@ -162,4 +173,4 @@ cv.addEventListener("wheel", ev=>{
 },{passive:false});
 window.addEventListener("resize", ()=>applyView());
 document.addEventListener("keydown", e=>{ if (e.key==="Escape" && drag && (drag.kind==="connect"||drag.kind==="rewire")){ drag=null; wireEnd(); return; }
-  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; editing=null; hwDraft=null; infoEdit=null; renderGraph(); renderInspector(); } });
+  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); } });
