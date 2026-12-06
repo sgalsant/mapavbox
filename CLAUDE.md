@@ -1,0 +1,42 @@
+# MapaVBox — contexto para Claude Code
+
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.3** (`const version` en `main.go`).
+
+## Qué es
+- Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
+- Arranca un servidor en `127.0.0.1:47815` y abre el navegador; la interfaz web va embebida (`//go:embed web`).
+- Todo lo hace llamando a **VBoxManage** (nunca a la API COM).
+- Se usa habitualmente con **cuentas de alumno sin administrador**: toda función nueva debe comprobar permisos (ver `perms.go`) y explicar en castellano lo que el usuario no puede hacer.
+
+## Compilar y probar
+```bash
+go vet ./... && GOOS=windows go vet ./...
+go test ./...                                   # intérpretes de VBoxManage, texto, rutas, SSH…
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o MapaVBox.exe .
+```
+Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pruebas/e2e.py` con `pruebas/fakevbox.py`. Compara su salida antes y después de cada cambio grande.
+
+## Estructura
+- `main.go` arranque · `server.go` rutas (`routes()`), token, `readJSON`, `vmID`, `guard`
+- `vbox.go` ejecutar VBoxManage + `friendly()` (errores en castellano) · `parse.go`, `text.go` (CP850/1252→UTF-8)
+- `vm.go` modelo `VM`/`NIC`, `vmInfo`, `handleVMs`, `handleDetails` · `host.go` redes del PC (con caché 20 s)
+- `nic.go` tarjetas de red · `vmedit.go` nombre/descripción/CPU/RAM · `power.go` encendido y ventana al frente
+- `plan.go` `runPlan`/`runPlanBackup` (copia del .vbox antes de cada cambio; si no hay copia, no hay cambio)
+- `backup.go` copias y restauración (unregister → copiar → register, con vuelta atrás)
+- `forwards.go` reenvío de puertos · `ssh.go` (+`_windows`) SSH con DPAPI, Windows Terminal, SSH_ASKPASS
+- `maps.go` mapas (`appDir()` = %AppData%\MapaVBox) · `config.go` ruta de VBoxManage · `search.go` búsqueda en disco
+- `events.go` avisos en vivo (SSE; vigila mtime de VirtualBox.xml y .vbox) · `hoststats.go` CPU/RAM
+- `*_windows.go` / `*_other.go`: código específico de cada sistema
+- `web/index.html` (marcado + iconos SVG) · `web/app.css` · `web/js/01-core.js … 17-arranque.js` (scripts clásicos, en orden; comparten variables globales)
+
+## Convenciones
+- Interfaz y mensajes **en castellano**, pensados para alumnos. Mostrar siempre el comando VBoxManage equivalente (dryRun → vista previa).
+- Antes de modificar una máquina: comprobar estado (apagada/encendida), permisos y hacer copia (`runPlanBackup`).
+- Nada de dependencias nuevas: Go stdlib y JS sin frameworks ni CDN (el aula puede no tener Internet).
+- Iconos: `I("nombre")` en JS, símbolos en el sprite de `index.html`. No usar emojis.
+- Al terminar cada cambio: `go vet` (Linux y Windows), `go test`, actualizar «Novedades» en `LEEME.txt` y subir `version`.
+
+## Pendiente / ideas
+Comprobar la práctica contra un enunciado, servidor DHCP para redes internas, editor de reenvío de puertos, instantáneas, clonar sin MAC duplicadas, informe de la práctica, deshacer, importar/exportar OVA, modo examen, panel del profesor.
+
+Sin probar aún en Windows real: traer ventana al frente, DPAPI, Windows Terminal, búsqueda en el registro y unidades.
