@@ -1,0 +1,22 @@
+MapaVBox — Mapa de red de VirtualBox
+© 2026 Santiago Galván Sánchez
+
+Esta obra está bajo una licencia
+Creative Commons Reconocimiento-NoComercial 4.0 Internacional (CC BY-NC 4.0).
+
+Resumen (no sustituye al texto legal):
+  Puedes:
+    - Compartir: copiar y redistribuir el material en cualquier medio o formato.
+    - Adaptar: remezclar, transformar y crear a partir del material.
+  Con estas condiciones:
+    - Reconocimiento (BY): debes reconocer la autoría de Santiago Galván Sánchez,
+      proporcionar un enlace a la licencia e indicar si se han realizado cambios.
+    - No comercial (NC): no puedes utilizar el material para fines comerciales.
+      Para usos comerciales, solicita permiso expreso al autor.
+
+Resumen de la licencia:  https://creativecommons.org/licenses/by-nc/4.0/deed.es
+Texto legal completo:    https://creativecommons.org/licenses/by-nc/4.0/legalcode.es
+
+La herramienta se proporciona «tal cual», sin garantía de ningún tipo.
+Desarrollada con ayuda de inteligencia artificial (Claude, de Anthropic),
+bajo la dirección y revisión del autor.

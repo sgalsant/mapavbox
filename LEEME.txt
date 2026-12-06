@@ -1,0 +1,174 @@
+MapaVBox 2.2 — Mapa de red de VirtualBox
+=========================================
+
+Autor: Santiago Galván Sánchez (© 2026)
+Licencia: Creative Commons Reconocimiento-NoComercial 4.0 Internacional
+          (CC BY-NC 4.0) — ver LICENCIA.txt
+  https://creativecommons.org/licenses/by-nc/4.0/deed.es
+  · Puedes usar, copiar, distribuir y adaptar la herramienta.
+  · Reconocimiento: cita al autor, enlaza la licencia e indica los cambios.
+  · No comercial: no se permite el uso comercial sin permiso del autor.
+Se proporciona «tal cual», sin garantía de ningún tipo.
+Desarrollada con inteligencia artificial (Claude, de Anthropic), bajo la
+dirección y revisión del autor.
+
+Qué hace
+- Dibuja la topología de las máquinas virtuales que marques: cada tarjeta
+  de red (Adaptador 1, 2…) y la red a la que va (NAT, Red NAT, red interna,
+  adaptador puente, solo-anfitrión). Muestra las IPs si la VM tiene Guest Additions.
+- Permite añadir, cambiar y quitar tarjetas de red, y crear Redes NAT.
+  Enseña siempre el comando VBoxManage equivalente (pestaña «Comandos»).
+- Revisa los errores típicos: MAC repetidas por clonar, redes internas con
+  nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
+  ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
+  subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 2.2
+- Cambios en vivo: si una máquina se enciende, se apaga, se pausa o se
+  modifica (desde MapaVBox, desde VirtualBox o desde la consola), el mapa se
+  actualiza solo en 1-3 segundos. Indicador «En vivo» abajo a la izquierda.
+  Coste mínimo: cada 1,5 s solo se mira la fecha de modificación de
+  VirtualBox.xml y de los .vbox (sin lanzar programas) y cada ~5 s se ejecuta
+  una vez «VBoxManage list runningvms». Se detiene si no hay pestaña abierta.
+  El refresco completo periódico pasa de 6 a 15 segundos.
+- Aspecto renovado: iconos propios coherentes (sin emojis), cabecera
+  agrupada, sombras y marca de estado en las máquinas, etiquetas de los
+  adaptadores que ya no se pisan, leyenda plegable, foco visible para
+  teclado, animaciones suaves y barras de desplazamiento finas.
+
+Novedades 2.1 (reenvío de puertos y SSH)
+- Muestra los reenvíos de puertos de cada máquina (NAT y Red NAT): en el
+  panel («Reenvío de puertos») y en el mapa (⇄ 2222→22 en el nodo NAT).
+- Si hay un reenvío al puerto 22 (o llamado «ssh»), botón «🖥 Abrir SSH»:
+  pide usuario y contraseña y recuerda los últimos usados en cada máquina.
+  La contraseña se guarda cifrada con DPAPI de Windows (solo la puede leer
+  tu usuario de Windows) en %AppData%\MapaVBox\ssh\.
+- Se abre PowerShell con el nombre de la máquina en el título. Si está
+  Windows Terminal, cada sesión es una pestaña nueva de la misma ventana
+  «MapaVBox»; si no, se abre una ventana de PowerShell.
+- La contraseña se entrega a ssh sola con OpenSSH 8.4 o superior (Windows 11).
+  Con versiones anteriores (Windows 10 trae la 8.1) se copia al portapapeles
+  90 segundos para pegarla con clic derecho.
+- Cada máquina tiene su propio archivo known_hosts, así no hay conflictos
+  de huella cuando varias máquinas usan el mismo puerto del PC.
+- Requiere el «Cliente OpenSSH» de Windows (viene instalado en Windows 10/11).
+
+Novedades 2.0 (conectar arrastrando)
+- Cada máquina tiene un «+» a la derecha. Arrástralo:
+  · hasta una red → añade una tarjeta conectada a esa red;
+  · hasta otra máquina → crea una red interna nueva que une las dos;
+  · a un hueco vacío → crea una red interna nueva (pide el nombre) donde sueltas.
+- Arrastra la etiqueta «Adap. N» de una línea hasta otra red para mover ese
+  adaptador (funciona también con la máquina encendida).
+- Mientras arrastras, el destino se marca en verde (se puede) o rojo (no se
+  puede, con el motivo: encendida, solo lectura, sin huecos…). Esc cancela.
+- Antes de aplicar se muestra el comando VBoxManage y se pide confirmación;
+  se guarda copia de seguridad como en cualquier cambio.
+
+Novedades 1.9
+- La licencia pasa a ser Creative Commons BY-NC 4.0: aparece en «Acerca de»,
+  en este LEÉME, en LICENCIA.txt, en el código y al arrancar el programa.
+
+Novedades 1.8
+- Ajustes → «Buscar en el equipo»: busca el archivo VBoxManage.exe por su
+  nombre en los discos locales (C:, D:…; primero en Archivos de programa) o
+  solo en la carpeta que indiques. Muestra el progreso, se puede parar y
+  como máximo dura 4 minutos. Cada resultado se comprueba (--version) y se
+  usa con el botón «Usar».
+- Si al abrir MapaVBox no se encuentra VBoxManage por ningún otro medio, la
+  búsqueda en disco empieza sola.
+- Se omiten carpetas que nunca lo contienen (Windows, papelera, WinSxS…),
+  unidades de red y USB, y las carpetas sin permiso para el usuario.
+
+Novedades 1.7
+- Ventana «ⓘ Acerca de» (léeme) con autor, licencia de uso no comercial,
+  aviso de desarrollo con IA y la versión de la herramienta y de VirtualBox.
+
+Novedades 1.6 (ruta de VBoxManage)
+- Botón «⚙ Ajustes» para indicar dónde está VBoxManage cuando no está en el
+  PATH del sistema. Admite la ruta del archivo o de la carpeta, con o sin
+  comillas («Copiar como ruta» del Explorador) y variables como %ProgramFiles%.
+- «Probar» comprueba que es VBoxManage (ejecuta --version) antes de guardar.
+- Se guarda por usuario en %AppData%\MapaVBox\config.json.
+- Búsqueda automática ampliada: variables de VirtualBox, registro de Windows
+  (InstallDir), Archivos de programa, unidades C: a H: y PATH. Lista lo que
+  encuentra para elegirlo con un clic.
+- Si no se encuentra al arrancar, se abre directamente el panel de Ajustes.
+- Orden de prioridad: variable MAPAVBOX_VBOXMANAGE > ruta guardada > automática.
+
+Novedades 1.5 (copias de seguridad)
+- Antes de cada cambio en una máquina (red, procesadores/RAM, nombre o
+  descripción, MAC…) se guarda una copia de su archivo .vbox. Si no se puede
+  hacer la copia, el cambio NO se aplica.
+- Copias en %AppData%\MapaVBox\copias\<UUID de la máquina>\ (las 30 últimas
+  por máquina), con la fecha y el cambio que se iba a hacer.
+- Panel de la máquina → «Copias de seguridad» → «Restaurar» (con la máquina
+  apagada). La restauración desregistra la máquina, repone el .vbox y la vuelve
+  a registrar; antes guarda el estado actual y, si VirtualBox no acepta la
+  copia, lo deja todo como estaba.
+- Máquinas «inaccesibles» (.vbox dañado): aparecen con ⚠ y el botón
+  «Recuperar» para restaurar una copia.
+- Nota: VirtualBox también guarda por su cuenta un .vbox-prev junto al .vbox.
+
+Novedades 1.4
+- Renombrar una máquina y escribir o cambiar su descripción (botón «✎ Nombre y
+  descripción» en el panel). Con la máquina apagada y permiso de escritura.
+  Se comprueba que el nombre no esté repetido ni lleve \ / : * ? " < > |,
+  y que el usuario pueda renombrar la carpeta. La descripción aparece en el
+  panel y al pasar el ratón sobre la máquina en el mapa y en la lista.
+- Los mapas no se ven afectados al renombrar (se identifican por UUID).
+
+Novedades 1.3 (cuentas sin administrador)
+- Muestra en la cabecera el usuario de Windows y si es estándar o administrador.
+- Comprueba, para ese usuario, si puede escribir en el archivo .vbox, la carpeta
+  y los discos de cada máquina:
+  · Sin permiso en la configuración → candado 🔒 «Solo lectura»: se ve, pero no
+    se puede cambiar su red ni su hardware (botones desactivados y explicados).
+  · Sin permiso en el disco o disco que falta → «Iniciar» desactivado con aviso.
+- El servidor valida lo mismo antes de ejecutar nada y traduce los errores de
+  «acceso denegado» de VirtualBox.
+- Avisos para lo que requiere administrador (crear adaptadores solo-anfitrión),
+  para máquinas registradas por otro usuario (no aparecen) y si se ejecuta
+  MapaVBox como administrador (verías las máquinas del administrador).
+- Lo que NO necesita administrador: encender/apagar, cambiar red, CPU y RAM de
+  las máquinas propias, y crear Redes NAT.
+
+Novedades 1.2
+- Doble clic en una máquina encendida: trae su ventana al primer plano (si se
+  inició sin ventana, intenta abrirle una). También con el botón «Mostrar ventana».
+- Mapa «● Máquinas encendidas»: siempre muestra las VMs en marcha, solo.
+- Si abres MapaVBox dos veces, no se duplica: se abre la pestaña del que ya hay.
+- Al poner más de 1 procesador se activa el IO-APIC (si no, la VM no arranca).
+- Mensajes claros para errores típicos al arrancar (puente a una tarjeta que no
+  existe, disco movido, VT-x desactivado, VM bloqueada…).
+- Nombres con tildes y ñ bien leídos aunque VirtualBox use la consola en CP850.
+- Se adapta a pantallas de portátil (1366×768).
+
+Novedades 1.1
+- Mapas con nombre: botón ＋ junto a «Mapa» para crear uno (p. ej. «Práctica DHCP»),
+  ✎ para renombrar y ✕ para borrar. Cada mapa recuerda sus máquinas y su
+  disposición. Se guardan en %AppData%\MapaVBox\mapas.json.
+- Encendido: Iniciar, Iniciar sin ventana, Apagar (ordenado), Pausar, Guardar
+  estado, Reiniciar, Forzar apagado y Descartar estado guardado.
+- Equipo: procesadores y RAM de cada máquina, editables con ella apagada, con
+  aviso si se pide más de la mitad (ámbar) o del 75 % (rojo) de la RAM del PC.
+- Medidor de CPU y RAM del PC anfitrión en la cabecera; al pulsarlo se ven las
+  gráficas y cuánta RAM tienen reservada las máquinas encendidas.
+
+Uso
+1. Ejecuta MapaVBox.exe (necesita VirtualBox instalado). Se abre el navegador.
+2. Marca las máquinas a la izquierda. Pulsa una máquina para editar sus tarjetas.
+3. Deja abierta la ventana negra mientras lo uses; ciérrala para salir.
+
+Notas
+- Con la VM encendida solo se puede cambiar a qué red va cada tarjeta y el
+  cable. Para añadir/quitar tarjetas, cambiar el modelo o la MAC hay que apagarla.
+- Si VBoxManage no está en el PATH ni en la carpeta habitual: botón «⚙ Ajustes»
+  → escribe o pega la ruta (del .exe o de su carpeta) → Probar → Guardar y usar.
+- Opciones: -port 8080 (por defecto 47815), -no-browser.
+- Solo escucha en 127.0.0.1: nadie de la red puede acceder.
+- Windows puede mostrar el aviso de SmartScreen la primera vez (programa sin
+  firmar): «Más información» → «Ejecutar de todas formas».
+
+Compilar desde el código (Go 1.22+):
+  GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o MapaVBox.exe .
