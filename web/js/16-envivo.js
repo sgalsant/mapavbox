@@ -1,0 +1,22 @@
+// MapaVBox · Avisos en vivo del servidor (Server-Sent Events).
+"use strict";
+
+/* ---------- Cambios en vivo (avisos del servidor) ---------- */
+let live = false, liveTimer = null, liveRefresh = null;
+function startLive(){
+  let es;
+  try{ es = new EventSource("/api/events?t="+TOKEN); }catch(e){ return; }
+  es.onopen = ()=>{ live = true; renderSidebar(); };
+  es.onerror = ()=>{ live = false; renderSidebar(); };
+  es.onmessage = ev=>{
+    let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
+    if (m.type!=="change") return;
+    clearTimeout(liveRefresh);
+    liveRefresh = setTimeout(async ()=>{
+      if (drag) return;
+      await loadVMs(); await loadDetails(true);
+      // tras encender, las IPs tardan en llegar: un repaso extra
+      setTimeout(()=>{ if (!drag && !editing && !hwDraft && !infoEdit) loadDetails(true); }, 8000);
+    }, 250);
+  };
+}

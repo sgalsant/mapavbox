@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"strings"
 )
@@ -29,7 +30,9 @@ func errJSON(w http.ResponseWriter, err error, cmds []cmdResult) {
 
 var token string // se genera al arrancar; la página lo usa en cada llamada a /api/
 
-//go:embed web/index.html
+// Interfaz web embebida en el ejecutable: index.html, app.css y js/*.js.
+//
+//go:embed web
 var webFS embed.FS
 
 const maxBody = 1 << 16
@@ -53,6 +56,16 @@ func routes() *http.ServeMux {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(page)
 	})
+	assets, _ := fs.Sub(webFS, "web")
+	static := http.FileServer(http.FS(assets))
+	noCache := func(h http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store") // siempre la versión del ejecutable en marcha
+			h.ServeHTTP(w, r)
+		})
+	}
+	mux.Handle("/app.css", noCache(static))
+	mux.Handle("/js/", noCache(static))
 	mux.HandleFunc("/favicon.ico", handleFavicon)
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("MapaVBox")) })
 

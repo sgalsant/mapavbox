@@ -1,4 +1,4 @@
-MapaVBox 2.2 — Mapa de red de VirtualBox
+MapaVBox 2.3 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,16 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 2.3 (refactorización, sin cambios de funcionamiento)
+- Código reorganizado por responsabilidades (ver «Estructura del código»).
+- La interfaz web se separa en index.html, app.css y 17 módulos JavaScript.
+- Utilidades comunes en el servidor (lectura de peticiones, validación de
+  UUID, carpeta de datos) y en la interfaz (ventanas modales, registro de
+  comandos, llamadas a la API sin excepciones).
+- Corregido: Esc no cerraba algunas ventanas si el foco se había perdido.
+- Pruebas automáticas: «go test» comprueba los intérpretes de VBoxManage,
+  la decodificación de texto, la ruta de VBoxManage, SSH y el registro.
 
 Novedades 2.2
 - Cambios en vivo: si una máquina se enciende, se apaga, se pausa o se
@@ -169,6 +179,23 @@ Notas
 - Solo escucha en 127.0.0.1: nadie de la red puede acceder.
 - Windows puede mostrar el aviso de SmartScreen la primera vez (programa sin
   firmar): «Más información» → «Ejecutar de todas formas».
+
+Estructura del código
+  main.go        arranque (consola, puerto, navegador)
+  server.go      rutas HTTP, protección por token y utilidades de respuesta
+  vbox.go        localizar y ejecutar VBoxManage, errores en castellano
+  parse.go       intérpretes de la salida de VBoxManage     text.go  CP850/1252 → UTF-8
+  vm.go          modelo de máquina y lectura de su configuración
+  host.go        redes del PC (puente, solo-anfitrión, Redes NAT)
+  nic.go         tarjetas de red            vmedit.go  nombre, descripción, CPU y RAM
+  power.go       encendido y ventana        plan.go    ejecución de comandos + copia
+  backup.go      copias del .vbox            perms.go   permisos del usuario
+  forwards.go    reenvío de puertos          ssh.go     sesiones SSH (+ _windows/_other)
+  maps.go        mapas guardados             config.go  ruta de VBoxManage
+  search.go      búsqueda en disco           events.go  avisos en vivo
+  hoststats.go   uso de CPU/RAM              *_windows.go / *_other.go: código de cada sistema
+  web/index.html · web/app.css · web/js/01-core.js … 17-arranque.js (en orden de carga)
+  mapavbox_test.go  pruebas (go test)
 
 Compilar desde el código (Go 1.22+):
   GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o MapaVBox.exe .
