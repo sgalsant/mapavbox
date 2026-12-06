@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -51,7 +50,7 @@ var skipDirs = map[string]bool{
 }
 
 // En Linux/macOS, sistemas de archivos virtuales que cuelgan de la raíz.
-var skipUnixRoot = map[string]bool{"/proc": true, "/sys": true, "/dev": true, "/run": true, "/snap": true, "/tmp": false}
+var skipUnixRoot = map[string]bool{"/proc": true, "/sys": true, "/dev": true, "/run": true, "/snap": true}
 
 func searchRoots(custom string) ([]string, error) {
 	if strings.TrimSpace(custom) != "" {
@@ -186,8 +185,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 			Action string `json:"action"`
 			Folder string `json:"folder"`
 		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&c); err != nil {
-			errJSON(w, errors.New("petición no válida"), nil)
+		if !readJSON(w, r, &c) {
 			return
 		}
 		if c.Action == "stop" {

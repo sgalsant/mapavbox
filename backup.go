@@ -28,7 +28,7 @@ type BackupMeta struct {
 	Size    int64  `json:"size"`
 }
 
-func backupRoot() string { return filepath.Join(filepath.Dir(mapsFile()), "copias") }
+func backupRoot() string { return filepath.Join(appDir(), "copias") }
 
 func backupDirFor(uuid string) string { return filepath.Join(backupRoot(), uuid) }
 
@@ -110,8 +110,8 @@ func lastKnownName(uuid string) string {
 }
 
 func handleBackups(w http.ResponseWriter, r *http.Request) {
-	id := strings.ToLower(r.URL.Query().Get("uuid"))
-	if !reUUID.MatchString(id) {
+	id, ok := vmID(r.URL.Query().Get("uuid"))
+	if !ok {
 		errJSON(w, errors.New("VM no válida"), nil)
 		return
 	}
@@ -152,19 +152,18 @@ func copyFileAtomic(src, dst string) error {
 // handleRestore: desregistra la VM, sustituye su .vbox por la copia y la vuelve a registrar.
 // Si el registro falla, deja todo como estaba.
 func handleRestore(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "POST", 405)
-		return
-	}
 	var c struct {
 		UUID string `json:"uuid"`
 		ID   string `json:"id"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&c); err != nil || !reUUID.MatchString(c.UUID) || !reBackupID(c.ID) {
-		errJSON(w, errors.New("petición no válida"), nil)
+	if !readJSON(w, r, &c) {
 		return
 	}
-	id := strings.ToLower(c.UUID)
+	id, ok := vmID(c.UUID)
+	if !ok || !reBackupID(c.ID) {
+		errJSON(w, errBadRequest, nil)
+		return
+	}
 	dir := backupDirFor(id)
 	src := filepath.Join(dir, c.ID+".vbox")
 	mb, err := os.ReadFile(filepath.Join(dir, c.ID+".json"))
@@ -268,17 +267,15 @@ func humanTime(s string) string {
 }
 
 func handleOpenBackups(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "POST", 405)
-		return
-	}
 	var c struct {
 		UUID string `json:"uuid"`
 	}
-	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&c)
+	if !readJSON(w, r, &c) {
+		return
+	}
 	dir := backupRoot()
-	if reUUID.MatchString(c.UUID) {
-		dir = backupDirFor(strings.ToLower(c.UUID))
+	if id, ok := vmID(c.UUID); ok {
+		dir = backupDirFor(id)
 	}
 	_ = os.MkdirAll(dir, 0o755)
 	var cmd *exec.Cmd

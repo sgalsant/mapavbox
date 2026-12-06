@@ -37,7 +37,7 @@ func currentUser() UserInfo {
 		userInfo.Elevated, userInfo.Known = isElevated()
 	})
 	u := userInfo
-	u.MapsWrite = dirWritable(filepath.Dir(mapsFile()), true) != wNo
+	u.MapsWrite = dirWritable(appDir(), true) != wNo
 	return u
 }
 

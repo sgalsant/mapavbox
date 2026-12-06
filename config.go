@@ -42,7 +42,7 @@ func setVBox(p, src string) {
 	clearPermCache()
 }
 
-func configFile() string { return filepath.Join(filepath.Dir(mapsFile()), "config.json") }
+func configFile() string { return filepath.Join(appDir(), "config.json") }
 
 func loadConfig() Config {
 	var c Config
@@ -261,17 +261,12 @@ func handleSettings(w http.ResponseWriter, r *http.Request) {
 			"candidates": c, "configFile": configFile(), "exe": exeName(), "os": runtime.GOOS})
 		return
 	}
-	if r.Method != http.MethodPost {
-		http.Error(w, "método", 405)
-		return
-	}
 	var c struct {
 		Path string `json:"path"`
 		Save bool   `json:"save"`
 		Auto bool   `json:"auto"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&c); err != nil {
-		errJSON(w, errors.New("petición no válida"), nil)
+	if !readJSON(w, r, &c) {
 		return
 	}
 	if c.Auto { // volver a la detección automática

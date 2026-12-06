@@ -1,7 +1,5 @@
 package main
 
-// Reenvío de puertos y apertura de sesiones SSH hacia las máquinas.
-
 import (
 	"crypto/rand"
 	"encoding/base64"
@@ -23,76 +21,6 @@ import (
 	"unicode/utf16"
 )
 
-type PortFwd struct {
-	Name      string `json:"name"`
-	Proto     string `json:"proto"`
-	HostIP    string `json:"hostIP"`
-	HostPort  int    `json:"hostPort"`
-	GuestIP   string `json:"guestIP"`
-	GuestPort int    `json:"guestPort"`
-	Slot      int    `json:"slot"`
-	Via       string `json:"via"` // nat | natnetwork
-	Network   string `json:"network,omitempty"`
-}
-
-var (
-	reNicLine = regexp.MustCompile(`^nic(\d+)=`)
-	reFwdLine = regexp.MustCompile(`^Forwarding\(\d+\)="(.*)"\s*$`)
-	reNatRule = regexp.MustCompile(`^\s+([^:\s]+):(tcp|udp):\[([^\]]*)\]:(\d+):\[([^\]]*)\]:(\d+)\s*$`)
-)
-
-// parseNatForwards lee las reglas NAT de showvminfo --machinereadable (van tras su nicN).
-func parseNatForwards(out string) []PortFwd {
-	var res []PortFwd
-	cur := 0
-	for _, l := range strings.Split(out, "\n") {
-		l = strings.TrimRight(l, "\r")
-		if m := reNicLine.FindStringSubmatch(l); m != nil {
-			cur, _ = strconv.Atoi(m[1])
-			continue
-		}
-		m := reFwdLine.FindStringSubmatch(l)
-		if m == nil {
-			continue
-		}
-		f := strings.Split(m[1], ",")
-		if len(f) < 6 {
-			continue
-		}
-		hp, _ := strconv.Atoi(f[3])
-		gp, _ := strconv.Atoi(f[5])
-		res = append(res, PortFwd{Name: f[0], Proto: f[1], HostIP: f[2], HostPort: hp, GuestIP: f[4], GuestPort: gp, Slot: cur, Via: "nat"})
-	}
-	return res
-}
-
-// parseNatNetRules lee las reglas de "list natnetworks".
-func parseNatNetRules(out string) map[string][]PortFwd {
-	res := map[string][]PortFwd{}
-	cur := ""
-	for _, l := range strings.Split(out, "\n") {
-		l = strings.TrimRight(l, "\r")
-		t := strings.TrimSpace(l)
-		for _, k := range []string{"Name:", "NetworkName:"} {
-			if strings.HasPrefix(t, k) {
-				cur = strings.TrimSpace(t[len(k):])
-			}
-		}
-		if m := reNatRule.FindStringSubmatch(l); m != nil && cur != "" {
-			hp, _ := strconv.Atoi(m[4])
-			gp, _ := strconv.Atoi(m[6])
-			res[cur] = append(res[cur], PortFwd{Name: m[1], Proto: m[2], HostIP: m[3], HostPort: hp, GuestIP: m[5], GuestPort: gp, Via: "natnetwork", Network: cur})
-		}
-	}
-	return res
-}
-
-func isSSH(f PortFwd) bool {
-	return f.Proto == "tcp" && (f.GuestPort == 22 || strings.Contains(strings.ToLower(f.Name), "ssh"))
-}
-
-// ---------- Credenciales recordadas (cifradas con DPAPI en Windows) ----------
-
 type sshCred struct {
 	User string `json:"user"`
 	Pass string `json:"pass,omitempty"` // cifrada y en base64
@@ -103,8 +31,10 @@ type sshCred struct {
 
 var credMu sync.Mutex
 
-func sshDir() string   { return filepath.Join(filepath.Dir(mapsFile()), "ssh") }
+func sshDir() string { return filepath.Join(appDir(), "ssh") }
+
 func credFile() string { return filepath.Join(sshDir(), "credenciales.json") }
+
 func loadCreds() map[string]sshCred {
 	m := map[string]sshCred{}
 	if b, err := os.ReadFile(credFile()); err == nil {
@@ -112,6 +42,7 @@ func loadCreds() map[string]sshCred {
 	}
 	return m
 }
+
 func saveCreds(m map[string]sshCred) error {
 	if err := os.MkdirAll(sshDir(), 0o700); err != nil {
 		return err
@@ -127,6 +58,7 @@ func sealString(s string) (string, error) {
 	}
 	return base64.StdEncoding.EncodeToString(b), nil
 }
+
 func openString(s string) (string, error) {
 	b, err := base64.StdEncoding.DecodeString(s)
 	if err != nil {
@@ -135,8 +67,6 @@ func openString(s string) (string, error) {
 	p, err := unprotect(b)
 	return string(p), err
 }
-
-// ---------- SSH_ASKPASS: MapaVBox.exe responde a ssh con la contraseña ----------
 
 // askpassMain se ejecuta cuando ssh llama a MapaVBox.exe como SSH_ASKPASS.
 func askpassMain(token string) {
@@ -202,8 +132,8 @@ var reSSHUser = regexp.MustCompile(`^[A-Za-z0-9._@\\-]{1,64}$`)
 
 func handleSSH(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		id := strings.ToLower(r.URL.Query().Get("uuid"))
-		if !reUUID.MatchString(id) {
+		id, ok := vmID(r.URL.Query().Get("uuid"))
+		if !ok {
 			errJSON(w, errors.New("VM no válida"), nil)
 			return
 		}
@@ -213,10 +143,6 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 		ssh := findSSH()
 		writeJSON(w, 200, map[string]any{"ok": true, "user": c.User, "hasPassword": c.Pass != "", "when": c.When,
 			"ssh": ssh != "", "terminal": terminalName()})
-		return
-	}
-	if r.Method != http.MethodPost {
-		http.Error(w, "método", 405)
 		return
 	}
 	var c struct {
@@ -230,11 +156,14 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 		Forget    bool   `json:"forget"`
 		DryRun    bool   `json:"dryRun"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&c); err != nil || !reUUID.MatchString(c.UUID) {
-		errJSON(w, errors.New("petición no válida"), nil)
+	if !readJSON(w, r, &c) {
 		return
 	}
-	id := strings.ToLower(c.UUID)
+	id, ok := vmID(c.UUID)
+	if !ok {
+		errJSON(w, errBadRequest, nil)
+		return
+	}
 	credMu.Lock()
 	defer credMu.Unlock()
 	creds := loadCreds()
