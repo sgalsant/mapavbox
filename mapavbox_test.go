@@ -116,9 +116,12 @@ func TestBackupIDValidation(t *testing.T) {
 func TestParseRegistry(t *testing.T) {
 	d := t.TempDir()
 	x := filepath.Join(d, "VirtualBox.xml")
-	_ = os.WriteFile(x, []byte(`<?xml version="1.0"?><VirtualBox><Global><MachineRegistry><MachineEntry uuid="{1}" src="VMs/a/a.vbox"/><MachineEntry uuid="{2}" src="/abs/b.vbox"/></MachineRegistry></Global></VirtualBox>`), 0o644)
+	// Ruta absoluta válida en el sistema donde corre la prueba: «/abs/b.vbox» no
+	// es absoluta en Windows (le falta la unidad), y VirtualBox allí escribe «C:\…».
+	abs := filepath.Join(t.TempDir(), "abs", "b.vbox")
+	_ = os.WriteFile(x, []byte(`<?xml version="1.0"?><VirtualBox><Global><MachineRegistry><MachineEntry uuid="{1}" src="VMs/a/a.vbox"/><MachineEntry uuid="{2}" src="`+abs+`"/></MachineRegistry></Global></VirtualBox>`), 0o644)
 	got := machineFiles(x)
-	want := []string{filepath.Join(d, "VMs/a/a.vbox"), "/abs/b.vbox"}
+	want := []string{filepath.Join(d, "VMs/a/a.vbox"), abs}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("machineFiles = %v", got)
 	}
