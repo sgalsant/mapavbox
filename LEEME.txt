@@ -1,4 +1,4 @@
-MapaVBox 2.4 — Mapa de red de VirtualBox
+MapaVBox 2.5 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,27 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 2.5
+- Doble clic en una máquina apagada (o con el estado guardado): indica su
+  estado y pregunta si se quiere iniciar (o restaurar). Si se acepta, hace
+  las mismas comprobaciones que el botón «Iniciar» (RAM libre y puertos
+  reenviados ocupados) y trae su ventana al frente. Si el usuario no tiene
+  permiso para iniciarla, lo indica sin preguntar.
+- Arrastrar el «+» de una máquina a un hueco vacío ya no crea siempre una red
+  interna: abre en el panel el editor de la tarjeta nueva, donde se elige el
+  tipo (NAT, Red NAT, red interna, adaptador puente, solo-anfitrión o no
+  conectado) y la red, con la vista previa del comando. La red aparece en el
+  mapa donde se soltó.
+- Al unir dos máquinas arrastrando una sobre otra, se puede elegir una red
+  interna que ya existe o escribir un nombre nuevo. Avisa si el nombre solo
+  se diferencia en mayúsculas de otra red.
+- Las redes internas se eligen en una lista desplegable con todas las que ya
+  existen y la opción «＋ Nueva red interna…» (antes solo aparecían como
+  sugerencias que el navegador ocultaba si el campo ya tenía texto).
+- Una tarjeta recién añadida se resalta unos segundos: en el mapa brillan su
+  línea, su red y la máquina, y en el panel su tarjeta aparece marcada como
+  «Recién añadida» (el panel se desplaza hasta ella).
 
 Novedades 2.4 (crear reenvíos de puertos, SSH y web desde el mapa)
 - «Reenvío de puertos» en el panel de la máquina: botones «+ SSH», «+ HTTP» y

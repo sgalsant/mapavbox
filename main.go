@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-const version = "2.4"
+const version = "2.5"
 
 func main() {
 	if tok := os.Getenv("MAPAVBOX_ASKPASS"); tok != "" && len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {

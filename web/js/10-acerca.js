@@ -25,7 +25,7 @@ function openAbout(){
      <ul>
        <li>Mapas con nombre de tus máquinas y sus redes (NAT, Red NAT, red interna, puente, solo-anfitrión), y un mapa automático con las encendidas.</li>
        <li>Añadir y configurar tarjetas de red, procesadores, RAM, nombre y descripción, mostrando siempre el comando VBoxManage equivalente.</li>
-       <li>Encender, apagar, pausar y traer al frente la ventana de cada máquina (doble clic).</li>
+       <li>Encender, apagar, pausar y traer al frente la ventana de cada máquina (doble clic; si está apagada, ofrece iniciarla).</li>
        <li>Revisión de errores típicos: MAC duplicadas, redes con nombres casi iguales, IPs en subredes distintas, puentes a tarjetas que no existen…</li>
        <li>Copia de seguridad del .vbox antes de cada cambio y restauración.</li>
        <li>Uso de CPU y RAM del PC, y control de permisos para cuentas sin administrador.</li>

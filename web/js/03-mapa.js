@@ -125,7 +125,7 @@ function svgContent(exp){
     const path = e.par ? `M${s.x},${s.y} Q${cx},${cy} ${t.x},${t.y}` : `M${s.x},${s.y} L${t.x},${t.y}`;
     const hl = selN && related.has("e:"+e.id);
     const dash = e.nic.cable ? "" : ' stroke-dasharray="7 6"';
-    E += `<g data-edge="${e.id}"${dim("e:"+e.id)}><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
+    E += `<g data-edge="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
          `<path d="${path}" stroke="${col}" stroke-width="${hl?3.6:2.6}" fill="none" stroke-linecap="round"${dash}/></g>`;
     // etiqueta cerca de la VM
     let txt = "Adap. "+e.nic.slot; if (showIPs && e.nic.guestIP) txt += " · " + e.nic.guestIP;
@@ -138,12 +138,12 @@ function svgContent(exp){
     let best = at(0.28);
     for (const tt of [0.28,0.4,0.2,0.5,0.34,0.6,0.15,0.7]){ const q=at(tt); if (!hits(q.x,q.y)){ best=q; break; } }
     const lx=best.x, ly=best.y; placed.push({x:lx,y:ly,w});
-    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="#fff" stroke="${col}" stroke-width="1.3"/>`+
+    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="#fff" stroke="${col}" stroke-width="1.3"/>`+
          `<text x="${lx}" y="${ly+4}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="#0F172A">${esc(txt)}</text></g>`;
   }
   for (const n of nodes){
     const p=pos[n.id], x=p.x-n.w/2, y=p.y-n.h/2, isSel = sel===n.id, prob=nodeProblems(n.id);
-    let g = `<g data-node="${esc(n.id)}" transform="translate(${x},${y})"${dim(n.id)}>`;
+    let g = `<g data-node="${esc(n.id)}" transform="translate(${x},${y})"${dim(n.id)}${isFresh(n.id)?' class="fresh"':""}>`;
     if (n.kind==="vm" && n.vm.description) g += `<title>${esc(n.vm.name+"\n\n"+n.vm.description)}</title>`;
     if (n.kind==="vm"){
       const vm=n.vm, sc=stColor(vm.state), on=vm.state==="running";

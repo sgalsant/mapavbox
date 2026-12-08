@@ -60,9 +60,16 @@ function copy(t){ navigator.clipboard?.writeText(t).then(()=>toast("Copiado al p
 
 /* ---------- Aplicar cambios ---------- */
 async function applyNic(change){
+  const vm = data.vms.find(v=>v.uuid===change.uuid), prev = vm && (vm.nics||[]).find(n=>n.slot===change.slot);
+  const adding = !change.dryRun && prev && prev.type==="none" && change.type!=="none";
   const j = await apiSafe("/api/nic", change);
   logCommands(j);
   if (!j.ok){ toast(j.error, true); dockTab="log"; renderDock(); return false; }
+  if (adding){
+    markFresh(vm, change.slot, change.type==="null" ? null : netIdOf(vm, {type:change.type, network:change.network, slot:change.slot}));
+    // el panel muestra la máquina con su tarjeta nueva (sin borradores de otra máquina)
+    if (sel !== "vm:"+vm.uuid){ sel = "vm:"+vm.uuid; hwDraft=null; infoEdit=null; fwdDraft=null; }
+  }
   if (!(j.commands||[]).length) toast("No había nada que cambiar");
   else toast("Cambios aplicados · copia de seguridad guardada");
   renderDock();

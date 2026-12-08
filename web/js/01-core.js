@@ -52,6 +52,19 @@ let hwDraft = null, hostStats = null, hostRunning = null;
 let me = null; // usuario de Windows
 let infoEdit = null; // edición de nombre y descripción
 let fwdDraft = null; // nueva regla de reenvío de puertos
+// Tarjetas recién añadidas: se resaltan unos segundos en el mapa y en el panel
+// para llevar la atención del alumno a lo que acaba de cambiar.
+let fresh = {ids:new Set(), cards:new Set(), until:0, scrolled:false};
+function markFresh(vm, slot, netId){
+  if (Date.now() > fresh.until) fresh = {ids:new Set(), cards:new Set(), until:0, scrolled:false};
+  fresh.ids.add("vm:"+vm.uuid); fresh.ids.add(vm.uuid+":"+slot); if (netId) fresh.ids.add(netId);
+  fresh.cards.add(vm.uuid+":"+slot);
+  fresh.until = Date.now()+6000; fresh.scrolled = false;
+  clearTimeout(markFresh.t);
+  markFresh.t = setTimeout(()=>{ document.querySelectorAll(".fresh").forEach(e=>e.classList.remove("fresh")); document.querySelectorAll(".freshchip").forEach(e=>e.remove()); }, 6100);
+}
+const isFresh = id => Date.now() < fresh.until && fresh.ids.has(id);
+const isFreshCard = (uuid, slot) => Date.now() < fresh.until && fresh.cards.has(uuid+":"+slot);
 const canWrite = vm => vm.writable !== false;
 let data = {vms:[], host:{bridged:[],hostonly:[],natnets:[],intnets:[]}};
 let nodes = [], edges = [], nodeById = new Map();
@@ -123,14 +136,15 @@ function logCommands(j){
 }
 
 // Ventana modal: se cierra con Esc o pulsando fuera. Devuelve {el, close} o null si ya está abierta.
-function openModal(id, inner, boxAttrs = ""){
+// onClose (opcional) se llama al cerrarla de cualquier forma: botón, Esc o clic fuera.
+function openModal(id, inner, boxAttrs = "", onClose = null){
   if ($("#"+id)) return null;
   const el = document.createElement("div"); el.className = "modal"; el.id = id;
   el.innerHTML = `<div class="box" ${boxAttrs}>${inner}</div>`;
   document.body.appendChild(el);
   // Esc funciona aunque el foco se haya ido fuera de la ventana (p. ej. tras desactivar un botón)
   const onKey = e=>{ if (e.key==="Escape" && document.querySelector(".modal:last-of-type")===el){ e.stopImmediatePropagation(); close(); } };
-  const close = ()=>{ el.remove(); document.removeEventListener("keydown", onKey, true); };
+  const close = ()=>{ if (!el.isConnected) return; el.remove(); document.removeEventListener("keydown", onKey, true); if (onClose) onClose(); };
   el.addEventListener("click", e=>{ if (e.target===el) close(); });
   document.addEventListener("keydown", onKey, true);
   return {el, close};

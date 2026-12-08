@@ -18,11 +18,14 @@ function renderInspector(){
   el.innerHTML = n.kind==="vm" ? vmPanel(n.vm) + `<div class="sect">Copias de seguridad</div><div id="bakList" data-uuid="${n.vm.uuid}"><span class="sub">Cargando…</span></div>` : netPanel(n);
   if (n.kind==="vm"){ hwHints(); if (hwDraft && hwDraft.uuid===n.vm.uuid) hwUpdate("cpus"); loadBackups(n.vm.uuid, n.vm); }
   if (editing) wireForm();
+  // Llevar la vista a la tarjeta recién añadida (una sola vez)
+  const fc = el.querySelector(".nic.fresh");
+  if (fc && !fresh.scrolled){ fresh.scrolled = true; fc.scrollIntoView({block:"center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
 }
 function helpPanel(){
   return `<h3>Cómo leer el mapa</h3><div class="sub">Cada caja blanca es una máquina virtual; cada píldora de color, una red. Las líneas son las tarjetas de red (Adaptador 1, 2…).</div>
-  <div class="note blue">Pulsa una máquina para ver y <b>editar sus tarjetas de red</b>, o pulsa una red para ver quién está conectado. Arrastra para mover; rueda del ratón para acercar. <b>Doble clic</b> en una máquina encendida para ver su ventana.</div>
-  <div class="note ic">${I("plug")}<div><b>Conectar arrastrando:</b> arrastra el <b>+</b> de una máquina apagada hasta una red (o hasta otra máquina para unirlas con una red interna nueva). Para cambiar de red un adaptador, arrastra su etiqueta «Adap. N» hasta otra red.</div></div>
+  <div class="note blue">Pulsa una máquina para ver y <b>editar sus tarjetas de red</b>, o pulsa una red para ver quién está conectado. Arrastra para mover; rueda del ratón para acercar. <b>Doble clic</b> en una máquina para ver su ventana (si está apagada, pregunta si quieres iniciarla).</div>
+  <div class="note ic">${I("plug")}<div><b>Conectar arrastrando:</b> arrastra el <b>+</b> de una máquina apagada hasta una red, hasta otra máquina para unirlas con una red interna, o a un hueco vacío para elegir el tipo de red (NAT, puente, red interna…). Para cambiar de red un adaptador, arrastra su etiqueta «Adap. N» hasta otra red.</div></div>
   <div class="note ic">${I("life")}<div>Antes de cada cambio, MapaVBox guarda una <b>copia del archivo .vbox</b> de la máquina. Si algo sale mal, ábrela y pulsa «Restaurar» en «Copias de seguridad».</div></div>
   <div class="sect">Tipos de conexión de VirtualBox</div>
   <div class="typegrid">${["nat","natnetwork","intnet","bridged","hostonly","null"].map(t=>`<div class="ty"><i style="background:${T[t].color}"></i><div><b>${T[t].label}</b>${esc(T[t].desc)}</div></div>`).join("")}</div>
@@ -57,7 +60,8 @@ function vmPanel(vm){
 function nicCard(vm, n, isNew){
   const ed = editing && editing.uuid===vm.uuid && editing.slot===n.slot;
   const col = isNew? "#0F172A" : (T[n.type]||T.generic).color;
-  let h = `<div class="nic ${ed?"editing":""}"><div class="nichead" style="border-left-color:${col}"><span class="t">Adaptador ${n.slot}</span>${isNew?'<span class="chip" style="color:#0F172A;border-color:#CBD5E1">Nueva</span>':typeBadge(n.type)}<span class="sp"></span>`+
+  const fr = !isNew && isFreshCard(vm.uuid, n.slot);
+  let h = `<div class="nic ${ed?"editing":""} ${fr?"fresh":""}"><div class="nichead" style="border-left-color:${col}"><span class="t">Adaptador ${n.slot}</span>${isNew?'<span class="chip" style="color:#0F172A;border-color:#CBD5E1">Nueva</span>':typeBadge(n.type)}${fr?'<span class="chip freshchip">Recién añadida</span>':""}<span class="sp"></span>`+
     (!isNew && !ed ? `<button class="btn sm" data-edit="${n.slot}" ${(isOff(vm.state)||isLive(vm.state)) && canWrite(vm)?"":"disabled"} ${canWrite(vm)?"":'title="Solo lectura para tu usuario"'}>Editar</button>`:"")+`</div>`;
   if (!isNew){
     h += `<dl class="kv">`;
@@ -81,6 +85,37 @@ function knownIntnets(){
   const s=new Set(data.host.intnets||[]); for (const vm of data.vms) for (const n of vm.nics||[]) if (n.type==="intnet"&&n.network) s.add(n.network);
   if (!s.size) s.add("intnet"); return [...s].sort();
 }
+// Redes internas que existen de verdad (sin el «intnet» de reserva de knownIntnets).
+function realIntnets(){
+  const s=new Set(data.host.intnets||[]); for (const vm of data.vms) for (const n of vm.nics||[]) if (n.type==="intnet"&&n.network) s.add(n.network);
+  return [...s].sort();
+}
+// Selector de red interna: lista desplegable de las que ya existen y «Nueva…»,
+// que muestra un campo para escribir el nombre. (Un <datalist> no sirve: el
+// navegador solo sugiere las que coinciden con lo ya escrito y parece vacío.)
+function intnetPicker(id, value){
+  const known = realIntnets(), isNew = !known.includes(value);
+  return `<select id="${id}Sel">${known.map(x=>`<option value="${esc(x)}" ${x===value?"selected":""}>${esc(x)}</option>`).join("")}`+
+    `<option value="__new" ${isNew?"selected":""}>＋ Nueva red interna…</option></select>`+
+    `<input type="text" id="${id}" value="${esc(value)}" autocomplete="off" spellcheck="false" placeholder="Nombre de la red interna nueva" style="display:${isNew?"":"none"};margin-top:6px">`+
+    `<span class="hint" id="${id}Warn" style="color:var(--warn)"></span>`;
+}
+// onChange(nombre, válido): válido es false si el nombre está vacío.
+function wireIntnetPicker(id, onChange){
+  const s=$("#"+id+"Sel"), t=$("#"+id), w=$("#"+id+"Warn"); if (!s || !t) return;
+  const update = ()=>{
+    const n=t.value.trim(), known=realIntnets(), ex=known.find(x=>x!==n && x.toLowerCase()===n.toLowerCase());
+    if (w) w.textContent = !n ? "Escribe el nombre de la red interna." : ex ? `Ya existe «${ex}»: «${n}» sería OTRA red distinta (VirtualBox distingue mayúsculas).` : "";
+    onChange(n, !!n);
+  };
+  s.onchange = ()=>{
+    if (s.value==="__new"){ t.style.display=""; if (realIntnets().includes(t.value)) t.value=uniqueIntnet(); t.focus(); t.select(); }
+    else { t.style.display="none"; t.value=s.value; }
+    update();
+  };
+  t.oninput = update; t.onchange = null;
+  update();
+}
 function editForm(vm, n, isNew){
   const live=isLive(vm.state), pf=editing.prefill||{};
   const type = editing.type || pf.type || (isNew? "intnet" : n.type);
@@ -92,7 +127,7 @@ function editForm(vm, n, isNew){
   const model = editing.nicType ?? (isNew? "82540EM" : n.nicType);
   const cable = editing.cable ?? (isNew? true : n.cable);
   let h = `<form class="ed" id="edForm"><label>Conectado a<select id="fType">${EDIT_TYPES.map(t=>`<option value="${t}" ${t===type?"selected":""}>${T[t].label}</option>`).join("")}</select><span class="hint">${esc(T[type].desc)}</span></label>`;
-  if (type==="intnet") h += `<label>Nombre de la red interna<input type="text" id="fNet" list="dlInt" value="${esc(net)}" autocomplete="off"><datalist id="dlInt">${knownIntnets().map(x=>`<option value="${esc(x)}">`).join("")}</datalist><span class="hint">Las máquinas se ven solo si el nombre es idéntico. Redes ya usadas: ${knownIntnets().map(x=>"«"+esc(x)+"»").join(", ")}</span></label>`;
+  if (type==="intnet") h += `<label>Red interna${intnetPicker("fNet", net)}<span class="hint">Elige una que ya existe para conectarla con esas máquinas, o crea una nueva. Las máquinas se ven solo si el nombre es idéntico (distingue mayúsculas).</span></label>`;
   if (type==="bridged"||type==="hostonly"||type==="natnetwork"){
     h += `<label>${type==="bridged"?"Tarjeta física del PC":type==="hostonly"?"Adaptador solo-anfitrión":"Red NAT"}<select id="fNet">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===net?"selected":""}>${esc(o[1])}</option>`).join("")}`+
       (net && !opts.some(o=>o[0]===net) ? `<option value="${esc(net)}" selected>${esc(net)} (no existe)</option>`:"")+
@@ -123,7 +158,7 @@ function currentChange(dry){
 const schedulePreview = debounce(()=>preview(), 180);
 async function preview(){
   const p=$("#preview"); if (!p) return;
-  if (editing.network==="__new"){ p.textContent="(crea primero la Red NAT)"; return; }
+  if (editing.type==="natnetwork" && editing.network==="__new"){ p.textContent="(crea primero la Red NAT)"; return; }
   try{ const j=await api("/api/nic", currentChange(true));
     if (!$("#preview")) return;
     p.textContent = j.ok ? (j.commands.length? j.commands.map(c=>c.cmd).join("\n") : "(nada que cambiar)") : "⚠ "+j.error;
@@ -135,8 +170,11 @@ function wireForm(){
   const keep = ()=>{ editing.nicType=$("#fModel")?.value ?? editing.nicType; editing.cable=$("#fCable").checked; editing.newMac=$("#fMac")?.checked; };
   $("#fType").onchange = e=>{ keep(); editing.type=e.target.value; editing.network=undefined; editing.prefill=null; editing.newNat=false; renderInspector(); };
   const fn=$("#fNet");
-  if (fn){ const h = e=>{ if (e.target.value==="__new"){ editing.newNat=true; $("#newNat").style.display="grid"; editing.network="__new"; } else { editing.network=e.target.value; } schedulePreview(); };
+  if (fn && fn.tagName==="SELECT"){ // puente, solo-anfitrión y Red NAT (la red interna tiene su propio selector)
+    const h = e=>{ if (e.target.value==="__new"){ editing.newNat=true; $("#newNat").style.display="grid"; editing.network="__new"; } else { editing.network=e.target.value; } schedulePreview(); };
     fn.oninput=h; fn.onchange=h; }
+  const sub=f.querySelector("button[type=submit]");
+  wireIntnetPicker("fNet", (v, ok)=>{ editing.network=v; sub.disabled=!ok; schedulePreview(); });
   ["#fModel","#fCable","#fMac"].forEach(s=>{ const x=$(s); if (x) x.onchange=()=>{ keep(); schedulePreview(); }; });
   $("#fCancel").onclick = ()=>{ editing=null; renderInspector(); };
   const rm=$("#fRemove");
@@ -156,11 +194,18 @@ function wireForm(){
   };
   f.onsubmit = async e=>{
     e.preventDefault();
-    if (editing.network==="__new"){ toast("Crea primero la Red NAT o elige una existente", true); return; }
+    if (editing.type==="natnetwork" && editing.network==="__new"){ toast("Crea primero la Red NAT o elige una existente", true); return; }
     const btn=f.querySelector("button[type=submit]"); btn.disabled=true;
-    const ok = await applyNic(currentChange(false));
+    const c = currentChange(false), dropAt = editing.dropAt;
+    // Tarjeta creada soltando en vacío: su red aparece donde se soltó (si no estaba ya en el mapa).
+    // Se coloca antes de aplicar, por si un refresco en vivo redibuja el mapa entretanto.
+    const vm = data.vms.find(v=>v.uuid===c.uuid);
+    const nid = dropAt && vm && c.type!=="null" ? netIdOf(vm, {type:c.type, network:c.network, slot:c.slot}) : null;
+    const placed = nid && !pos[nid]; if (placed) pos[nid]={x:dropAt.x, y:dropAt.y};
+    const ok = await applyNic(c);
     btn.disabled=false;
-    if (ok){ editing=null; await loadDetails(); }
+    if (!ok){ if (placed) delete pos[nid]; return; }
+    editing=null; await loadDetails(); if (placed) savePos();
   };
   schedulePreview();
 }

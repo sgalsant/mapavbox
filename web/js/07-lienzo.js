@@ -71,7 +71,7 @@ function wirePlan(d, t){
   const netLabel = n => n.type==="nat" ? "NAT (propia)" : `${T[n.type].label} «${n.name}»`;
   if (d.kind==="connect"){
     const vm = nodeById.get(d.id).vm, why = canAdd(vm);
-    if (!t) return {ok:!why, empty:true, text: why ? `«${vm.name}»: ${why}` : `Soltar en vacío: nueva red interna para «${vm.name}»`};
+    if (!t) return {ok:!why, empty:true, text: why ? `«${vm.name}»: ${why}` : `Soltar en vacío: tarjeta nueva para «${vm.name}» (eliges la red: NAT, puente, red interna…)`};
     if (t.id===d.id) return null;
     if (why) return {ok:false, text:`No se puede añadir una tarjeta a «${vm.name}»: ${why}`};
     if (t.kind==="net"){ const nn=netOf(t);
@@ -102,7 +102,7 @@ function wireMove(ev){
   const hint = $("#dragHint");
   hint.style.display = "";
   hint.style.background = plan && !plan.ok ? "#B91C1CEE" : "#0F172AEE";
-  hint.textContent = plan ? plan.text : d.kind==="connect" ? "Suelta sobre una red para conectar · sobre otra máquina para unirlas · en vacío para crear una red interna nueva" : "Suelta sobre otra red para mover este adaptador · Esc para cancelar";
+  hint.textContent = plan ? plan.text : d.kind==="connect" ? "Suelta sobre una red para conectar · sobre otra máquina para unirlas · en vacío para elegir la red (NAT, puente, red interna…)" : "Suelta sobre otra red para mover este adaptador · Esc para cancelar";
 }
 function wireEnd(){ $("#tmp").innerHTML=""; $("#dragHint").style.display="none"; }
 function uniqueIntnet(){ const used=new Set(knownIntnets().map(x=>x.toLowerCase())); let i=1; while (used.has("red"+i)) i++; return "red"+i; }
@@ -110,19 +110,49 @@ async function wireDrop(d, ev){
   const t = targetAt(ev), plan = wirePlan(d, t);
   if (!plan) return;
   if (!plan.ok){ toast(plan.text, true); return; }
+  if (plan.empty){
+    // Soltar en vacío: se abre en el panel el editor de tarjeta nueva, que
+    // permite cualquier tipo de red (NAT, Red NAT, red interna, puente…).
+    const vm = nodeById.get(d.id).vm, free = vm.nics.find(x=>x.type==="none");
+    sel = "vm:"+vm.uuid; hwDraft=null; infoEdit=null; fwdDraft=null;
+    editing = {uuid:vm.uuid, slot:free.slot, isNew:true, prefill:{type:"intnet", network:uniqueIntnet()}, dropAt:toWorld(ev)};
+    renderGraph(); renderInspector();
+    const f=$("#edForm"); if (f){ f.scrollIntoView({block:"nearest"}); $("#fType").focus({preventScroll:true}); }
+    toast("Elige en el panel de la derecha a qué red conectar la tarjeta nueva");
+    return;
+  }
   let changes = plan.changes;
-  if (plan.empty || plan.pair){
-    const name = (prompt(plan.pair ? `Nombre de la red interna que unirá «${plan.vms[0].name}» y «${plan.vms[1].name}»:` : "Nombre de la nueva red interna:", uniqueIntnet()) || "").trim();
+  if (plan.pair){
+    const name = await askIntnet(plan.vms);
     if (!name) return;
-    const exists = knownIntnets().find(x=>x!==name && x.toLowerCase()===name.toLowerCase());
-    if (exists && !confirm(`Ya existe «${exists}». «${name}» sería OTRA red distinta (VirtualBox distingue mayúsculas). ¿Seguir?`)) return;
-    const vms = plan.pair ? plan.vms : [nodeById.get(d.id).vm];
-    // la red nueva aparece donde se soltó (o entre las dos máquinas)
-    const w = toWorld(ev);
-    if (!pos["intnet:"+name]) pos["intnet:"+name] = plan.pair ? {x:(pos["vm:"+vms[0].uuid].x+pos["vm:"+vms[1].uuid].x)/2, y:(pos["vm:"+vms[0].uuid].y+pos["vm:"+vms[1].uuid].y)/2+90} : {x:w.x, y:w.y};
+    const vms = plan.vms;
+    // la red aparece entre las dos máquinas (si no estaba ya en el mapa)
+    if (!pos["intnet:"+name]) pos["intnet:"+name] = {x:(pos["vm:"+vms[0].uuid].x+pos["vm:"+vms[1].uuid].x)/2, y:(pos["vm:"+vms[0].uuid].y+pos["vm:"+vms[1].uuid].y)/2+90};
     changes = vms.map(vm=>({uuid:vm.uuid, slot:vm.nics.find(x=>x.type==="none").slot, type:"intnet", network:name, nicType:"82540EM", cable:true, newMac:false, vm}));
   }
-  confirmChanges(plan.empty||plan.pair ? (plan.pair ? `Unir «${changes[0].vm.name}» y «${changes[1].vm.name}» con la red interna «${changes[0].network}»` : `Añadir adaptador ${changes[0].slot} a «${changes[0].vm.name}» → Red interna «${changes[0].network}»`) : plan.text, changes);
+  confirmChanges(plan.pair ? `Unir «${changes[0].vm.name}» y «${changes[1].vm.name}» con la red interna «${changes[0].network}»` : plan.text, changes);
+}
+// Red interna que unirá dos máquinas: una existente o un nombre nuevo.
+function askIntnet(vms){
+  return new Promise(resolve=>{
+    const known = realIntnets();
+    const md = openModal("intnetModal", `<form class="body ed" id="inForm" autocomplete="off" style="padding:18px">
+      <h3 style="margin:0 0 6px">Unir «${esc(vms[0].name)}» y «${esc(vms[1].name)}»</h3>
+      <div class="sub" style="margin-bottom:10px">Se añade a cada una una tarjeta conectada a la misma red interna.</div>
+      <label>Red interna${intnetPicker("inName", uniqueIntnet())}</label>
+      <div class="hint">Elige una red interna que ya existe o crea una nueva.</div>
+      <div class="hint" id="inWarn"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="btn" id="inNo">Cancelar</button><button type="submit" class="btn pri">Continuar</button></div>
+    </form>`, 'style="max-width:460px"', ()=>resolve(picked));
+    let picked = "";
+    if (!md){ resolve(""); return; }
+    const {el:m, close} = md, inp=$("#inName");
+    const finish = v=>{ picked=v; close(); };
+    wireIntnetPicker("inName", n=>{ $("#inWarn").textContent = known.includes(n) ? `Se unirán a la red interna «${n}», que ya existe.` : ""; });
+    $("#inNameSel").focus();
+    $("#inForm").onsubmit = e=>{ e.preventDefault(); const n=inp.value.trim(); if (!n){ toast("Escribe el nombre de la red interna", true); return; } finish(n); };
+    m.addEventListener("click", e=>{ if (e.target.id==="inNo") finish(""); });
+  });
 }
 async function confirmChanges(title, changes){
   const strip = c => { const {vm, ...r} = c; return r; };
@@ -153,8 +183,17 @@ async function confirmChanges(title, changes){
 let lastClick = {id:null, t:0};
 function nodeDoubleClick(id){
   const n=nodeById.get(id); if (!n || n.kind!=="vm") return;
-  if (isLive(n.vm.state)) focusVM(n.vm.uuid);
-  else toast(`«${n.vm.name}» está ${stLabel(n.vm.state).toLowerCase()}: usa «Iniciar» en el panel de la derecha`);
+  const vm=n.vm, st=stLabel(vm.state).toLowerCase();
+  if (isLive(vm.state)){ focusVM(vm.uuid); return; }
+  if (!isOff(vm.state) && vm.state!=="saved"){ toast(`«${vm.name}» está ${st}: espera a que termine`); return; }
+  // Mismas restricciones que el botón «Iniciar» del panel
+  if (!canWrite(vm) || (vm.disksBlocked||[]).length || (vm.disksMissing||[]).length){
+    toast(`«${vm.name}» está ${st} y tu usuario no puede iniciarla: mira el panel de la derecha`, true); return;
+  }
+  const q = vm.state==="saved"
+    ? `«${vm.name}» tiene el estado guardado (está «congelada» en disco).\n\n¿Quieres restaurarla y seguir donde se quedó?`
+    : `«${vm.name}» está ${st}.\n\n¿Quieres iniciarla?`;
+  if (confirm(q)) doPower(vm.uuid, "start");
 }
 async function focusVM(uuid){
   const vm = data.vms.find(v=>v.uuid===uuid);
