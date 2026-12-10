@@ -68,7 +68,11 @@ def main(a):
             if v.get("registered", True): print(f'"{"<inaccessible>" if v.get("inaccessible") else v["name"]}" {{{v["uuid"]}}}')
         return
     if a[0] == "unregistervm":
-        v = find(s, a[1], True); v["registered"] = False; save(s); return
+        v = find(s, a[1], True)
+        if v["state"] in ("running", "paused"): print("VBoxManage: error: Cannot unregister the machine 'x' while it is locked", file=sys.stderr); sys.exit(1)
+        if "--delete" in a:
+            import shutil; shutil.rmtree(os.path.dirname(cfg(v)), ignore_errors=True); s["vms"].remove(v); save(s); print("0%...100%"); return
+        v["registered"] = False; save(s); return
     if a[0] == "registervm":
         try: d = json.load(open(a[1]))
         except Exception as e:

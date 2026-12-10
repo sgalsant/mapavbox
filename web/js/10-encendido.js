@@ -35,7 +35,8 @@ function openVMMenu(vm, x, y){
     {ic:"pencil", label:"Nombre y descripción…", dis:ro || !isOff(vm.state), tip:ro?"Solo lectura para tu usuario":!isOff(vm.state)?"Apaga la máquina para cambiarlo":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; infoEdit={uuid:vm.uuid, name:vm.name, description:vm.description||""}; renderGraph(); renderInspector(); setTimeout(()=>{ const i=$("#infName"); if (i) i.focus(); },50); }},
     {ic:"save", label:"Tomar instantánea…", dis:ro || !(isOff(vm.state)||live||vm.state==="saved"), tip:ro?"Solo lectura para tu usuario":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); takeSnapshot(vm); }},
     {ic:"copy", label:"Clonar…", dis:!!cloneWhy(vm), tip:cloneWhy(vm), run:()=>openCloneDialog(vm)},
-    {ic:"eye", label:"Ver detalles", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); }});
+    {ic:"eye", label:"Ver detalles", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); }},
+    {sep:true}, {ic:"trash", cls:"dan", label:"Quitar o borrar…", dis:!!removeWhy(vm), tip:removeWhy(vm), run:()=>removeVM(vm)});
   const m = document.createElement("div"); m.id="ctxmenu"; m.className="ctxmenu"; m.setAttribute("role","menu");
   m.innerHTML = `<div class="cmh">${esc(vm.name)}<span style="color:${stColor(vm.state)}">${esc(stLabel(vm.state))}</span></div>` +
     items.map((it,i)=> it.sep ? `<hr>` : `<button role="menuitem" data-i="${i}" class="${it.cls||""}" ${it.dis?"disabled":""} ${it.tip?`title="${esc(it.tip)}"`:""}>${I(it.ic)}${esc(it.label)}</button>`).join("");

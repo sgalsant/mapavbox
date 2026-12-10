@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **3.2** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **3.3** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -37,6 +37,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `clone.go` + `21-clonar.js`: clonar (`/api/clone`, modos full/linked; el enlazado toma «Base para clones» si no hay instantánea actual). `host.vmFolder` = carpeta por defecto de VirtualBox.
 - `22-practica.js`: enunciados (`tipo:"MapaVBox-enunciado"`, guardados en `map.task` dentro de mapas.json); `taskChecks` da la lista ✔/✘/? que usan la pestaña «Práctica» y el informe.
 - `ova.go` + `23-importar.js`: importar OVA (`GET /api/ova` lista los .ova de las carpetas habituales o de `MAPAVBOX_OVA_DIRS`; `POST` con `info` usa `import --dry-run` para el nombre, `import` importa).
+- `vmdelete.go` + `24-eliminar.js`: `/api/vmreg` (unregister, delete = `unregistervm --delete`, register para deshacer).
 - `10-encendido.js`: `powerActions(vm)` es la única lista de acciones de encendido; la usan el panel y el menú contextual (`openVMMenu`, clic derecho en el mapa).
 - `13-ssh.js`: sección de reenvíos con editor (plantillas SSH/HTTP/HTTPS/RDP/FTP/DNS, puerto libre del PC, nombre de regla único, vista previa del comando).
 - `06-nicform.js`: formulario único de tarjeta de red (`mountNicForm`, `nicFormValue`, `previewChanges`) y diálogo «Nueva conexión» (`openNicDialog`). Cualquier sitio que configure una tarjeta debe usarlo.

@@ -23,6 +23,12 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 3.3
+- Quitar o borrar máquinas (papelera del panel o clic derecho, con la
+  máquina apagada): «Quitarla de VirtualBox» conserva sus archivos y se
+  puede deshacer con Ctrl+Z; «Borrarla con sus discos» pide escribir su
+  nombre para confirmar y no se puede deshacer.
+
 Novedades 3.2
 - Importar máquinas desde un archivo .ova (botón «OVA» junto al buscador):
   lista los .ova de Descargas, Escritorio y Documentos (o escribe la
