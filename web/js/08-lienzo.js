@@ -38,7 +38,7 @@ cv.addEventListener("pointerup", ev=>{
   }
   if (d.kind==="node" && d.moved){ savePos(); return; }
   if (d.moved) return;
-  hwDraft=null; infoEdit=null; fwdDraft=null; selEdge = d.edge || null;
+  hwDraft=null; infoEdit=null; fwdDraft=null; dhcpDraft=null; selEdge = d.edge || null;
   if (d.kind==="node"){
     const now = Date.now();
     if (lastClick.id===d.id && now-lastClick.t < 450){ lastClick={id:null,t:0}; nodeDoubleClick(d.id); return; }
@@ -182,7 +182,7 @@ cv.addEventListener("wheel", ev=>{ closeCtxMenu();
 },{passive:false});
 window.addEventListener("resize", ()=>applyView());
 document.addEventListener("keydown", e=>{ if (e.key==="Escape" && drag && (drag.kind==="connect"||drag.kind==="rewire")){ drag=null; wireEnd(); return; }
-  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; selEdge=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); } });
+  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; selEdge=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; dhcpDraft=null; renderGraph(); renderInspector(); } });
 
 /* ---------- Quitar una conexión (enlace seleccionado + Supr) ---------- */
 // Pseudo-enlace de una tarjeta «No conectada» (no está en «edges» porque no va a ninguna red).

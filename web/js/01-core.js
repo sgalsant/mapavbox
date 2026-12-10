@@ -13,7 +13,7 @@ const T = {
   natnetwork: {label:"Red NAT", color:"#8B5CF6", short:"RED NAT",
                desc:"Como NAT, pero compartida: las VMs conectadas a la misma Red NAT se ven entre sí y además salen a Internet. Tiene DHCP propio."},
   intnet:     {label:"Red interna", color:"#2563EB", short:"RED INTERNA",
-               desc:"Un switch virtual sin salida al exterior. Solo se comunican las VMs con exactamente el mismo nombre de red (distingue mayúsculas y espacios). No hay DHCP: IPs a mano o monta tu propio servidor DHCP."},
+               desc:"Un switch virtual sin salida al exterior. Solo se comunican las VMs con exactamente el mismo nombre de red (distingue mayúsculas y espacios). No trae DHCP: pon IPs a mano, monta tu propio servidor DHCP o activa aquí el DHCP de VirtualBox."},
   bridged:    {label:"Adaptador puente", color:"#16A34A", short:"PUENTE · RED FÍSICA",
                desc:"La VM se conecta a la red física del aula como un equipo más: recibe IP del DHCP real y la ven los demás PCs de la red."},
   hostonly:   {label:"Solo-anfitrión", color:"#0D9488", short:"SOLO-ANFITRIÓN",

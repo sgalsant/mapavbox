@@ -24,11 +24,12 @@ type NatNet struct {
 }
 
 type HostInfo struct {
-	Bridged  []HostIf `json:"bridged"`
-	HostOnly []HostIf `json:"hostonly"`
-	NatNets  []NatNet `json:"natnets"`
-	IntNets  []string `json:"intnets"`
-	Version  string   `json:"version"`
+	Bridged  []HostIf     `json:"bridged"`
+	HostOnly []HostIf     `json:"hostonly"`
+	NatNets  []NatNet     `json:"natnets"`
+	IntNets  []string     `json:"intnets"`
+	DHCP     []DHCPServer `json:"dhcp"`
+	Version  string       `json:"version"`
 }
 
 var (
@@ -55,9 +56,15 @@ func invalidateHostCache() {
 }
 
 func hostInfo() HostInfo {
-	h := HostInfo{Bridged: []HostIf{}, HostOnly: []HostIf{}, NatNets: []NatNet{}, IntNets: []string{}}
+	h := HostInfo{Bridged: []HostIf{}, HostOnly: []HostIf{}, NatNets: []NatNet{}, IntNets: []string{}, DHCP: []DHCPServer{}}
 	var wg sync.WaitGroup
-	wg.Add(5)
+	wg.Add(6)
+	go func() {
+		defer wg.Done()
+		if out, err := vbox("list", "dhcpservers"); err == nil {
+			h.DHCP = parseDHCPServers(out)
+		}
+	}()
 	go func() {
 		defer wg.Done()
 		if out, err := vbox("list", "bridgedifs"); err == nil {

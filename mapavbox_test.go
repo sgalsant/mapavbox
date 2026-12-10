@@ -164,3 +164,46 @@ CurrentSnapshotUUID="aaaa0000-0000-0000-0000-000000000002"
 		t.Fatal("sin instantáneas debe devolver lista vacía")
 	}
 }
+
+func TestDHCP(t *testing.T) {
+	l := parseDHCPServers(`NetworkName:    LAN
+Dhcpd IP:       192.168.10.2
+LowerIPAddress: 192.168.10.100
+UpperIPAddress: 192.168.10.200
+NetworkMask:    255.255.255.0
+Enabled:        Yes
+Global Configuration:
+    minLeaseTime:     default
+    Forced options:   None
+        1/legacy: 255.255.255.0
+        3/user: 192.168.10.1
+
+NetworkName:    HostInterfaceNetworking-vboxnet0
+Dhcpd IP:       192.168.56.2
+LowerIPAddress: 192.168.56.3
+UpperIPAddress: 192.168.56.254
+NetworkMask:    255.255.255.0
+Enabled:        No
+`)
+	if len(l) != 2 || l[0].Network != "LAN" || l[0].Gateway != "192.168.10.1" || !l[0].Enabled || l[1].Enabled {
+		t.Fatalf("parse: %+v", l)
+	}
+	ok := DHCPServer{IP: "192.168.10.2", Mask: "255.255.255.0", Lower: "192.168.10.100", Upper: "192.168.10.200", Gateway: "192.168.10.1"}
+	if err := validDHCP(ok); err != nil {
+		t.Fatal(err)
+	}
+	bad := []DHCPServer{
+		{IP: "192.168.10.2", Mask: "255.0.255.0", Lower: "192.168.10.100", Upper: "192.168.10.200"},
+		{IP: "192.168.10.150", Mask: "255.255.255.0", Lower: "192.168.10.100", Upper: "192.168.10.200"},
+		{IP: "192.168.10.2", Mask: "255.255.255.0", Lower: "192.168.11.100", Upper: "192.168.11.200"},
+		{IP: "192.168.10.2", Mask: "255.255.255.0", Lower: "192.168.10.200", Upper: "192.168.10.100"},
+		{IP: "192.168.10.0", Mask: "255.255.255.0", Lower: "192.168.10.100", Upper: "192.168.10.200"},
+		{IP: "192.168.10.2", Mask: "255.255.255.0", Lower: "192.168.10.100", Upper: "192.168.10.255"},
+		{IP: "192.168.10.2", Mask: "255.255.255.0", Lower: "192.168.10.100", Upper: "192.168.10.200", Gateway: "10.0.0.1"},
+	}
+	for i, d := range bad {
+		if validDHCP(d) == nil {
+			t.Errorf("caso %d debería fallar", i)
+		}
+	}
+}

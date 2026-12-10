@@ -175,6 +175,8 @@ function svgContent(exp){
       } else {
         g += `<text x="${n.w/2}" y="19" text-anchor="middle" font-family="${FONT}" font-size="9.5" font-weight="700" letter-spacing="1" fill="${col}">${esc(ty.short)}</text>`+
              `<text x="${n.w/2}" y="37" text-anchor="middle" font-family="${FONT}" font-size="13" font-weight="700" fill="#0F172A">${esc(trunc(n.name,22))}</text>`;
+        const dh = n.type==="intnet" && dhcpOf(n.name);
+        if (dh) g += `<g><title>${dh.enabled?`DHCP de VirtualBox: reparte ${esc(dh.lower)} – ${esc(dh.upper)}`:"DHCP de VirtualBox desactivado"}</title><rect x="${n.w-46}" y="-8" width="40" height="16" rx="8" fill="${dh.enabled?"#15803D":"#94A3B8"}" stroke="#fff" stroke-width="1.5"/><text x="${n.w-26}" y="3.5" text-anchor="middle" font-family="${FONT}" font-size="9" font-weight="800" letter-spacing=".5" fill="#fff">DHCP</text></g>`;
       }
     }
     if (n.kind==="vm" && !exp){

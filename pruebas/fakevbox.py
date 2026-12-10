@@ -93,6 +93,30 @@ def main(a):
             if rules: print("Port-forwarding (ipv4)\n" + "\n".join("        " + r for r in rules))
             print()
         return
+    if a[:2] == ["list", "dhcpservers"]:
+        for d in s.get("dhcp", []):
+            print(f"NetworkName:    {d['network']}\nDhcpd IP:       {d['ip']}\nLowerIPAddress: {d['lower']}\nUpperIPAddress: {d['upper']}\nNetworkMask:    {d['mask']}\nEnabled:        {'Yes' if d['enabled'] else 'No'}\nGlobal Configuration:\n    minLeaseTime:     default\n        1/legacy: {d['mask']}")
+            if d.get("gw"): print(f"        3/user: {d['gw']}")
+            print()
+        return
+    if a[0] == "dhcpserver":
+        op = a[1]; o = {}; i = 2
+        while i < len(a):
+            k, _, v = a[i].partition("=")
+            if k == "--set-opt": o["gw"] = a[i+1]; i += 2; continue
+            o[k] = v; i += 1
+        L = s.setdefault("dhcp", []); cur = next((d for d in L if d["network"] == o.get("--network")), None)
+        if op == "remove":
+            if not cur: print("VBoxManage: error: DHCP server does not exist", file=sys.stderr); sys.exit(1)
+            L.remove(cur); save(s); return
+        if op == "add" and cur: print("VBoxManage: error: DHCP server already exists", file=sys.stderr); sys.exit(1)
+        if op == "modify" and not cur: print("VBoxManage: error: DHCP server does not exist", file=sys.stderr); sys.exit(1)
+        d = cur or {"network": o["--network"]}
+        d.update(ip=o["--server-ip"], mask=o["--netmask"], lower=o["--lower-ip"], upper=o["--upper-ip"], enabled="--enable" in o)
+        if "gw" in o: d["gw"] = o["gw"]
+        if "--del-opt" in o: d.pop("gw", None)
+        if not cur: L.append(d)
+        save(s); return
     if a[:2] == ["list", "intnets"]:
         names = sorted({n["net"] for v in s["vms"] for n in v["nics"].values() if n["type"] == "intnet"})
         for x in names: print(f"Name:        {x}\n")

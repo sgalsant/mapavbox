@@ -58,7 +58,7 @@ function reportHTML(){
       ${fw.length?`<table class="fw"><tr><th>Reenvío</th><th>Protocolo</th><th>Puerto del PC</th><th>Puerto de la máquina</th><th>Adap.</th></tr>${fw.map(f=>`<tr>${td(f.name)}${td(f.proto.toUpperCase())}${td((f.hostIP||"127.0.0.1")+":"+f.hostPort)}${td((f.guestIP||"")+":"+f.guestPort)}${td(f.slot)}</tr>`).join("")}</table>`:""}
     </section>`;
   }).join("");
-  const nets = nodes.filter(n=>n.kind==="net" && n.type!=="nat").map(n=>`<li><b>${esc(T[n.type].label)} «${esc(n.name)}»</b>: ${edges.filter(e=>e.b===n.id).map(e=>esc(e.vm.name)+" (adap. "+e.nic.slot+(e.nic.guestIP?", "+esc(e.nic.guestIP):"")+")").join(", ")}</li>`).join("");
+  const nets = nodes.filter(n=>n.kind==="net" && n.type!=="nat").map(n=>`<li><b>${esc(T[n.type].label)} «${esc(n.name)}»</b>: ${edges.filter(e=>e.b===n.id).map(e=>esc(e.vm.name)+" (adap. "+e.nic.slot+(e.nic.guestIP?", "+esc(e.nic.guestIP):"")+")").join(", ")}${(()=>{ const d=n.type==="intnet"&&dhcpOf(n.name); return d ? ` · <i>DHCP de VirtualBox ${d.enabled?"":"(desactivado) "}${esc(d.lower)} – ${esc(d.upper)} / ${esc(d.mask)}${d.gateway?", puerta "+esc(d.gateway):""}</i>` : ""; })()}</li>`).join("");
   const warn = warnings.length ? `<ul class="warn">${warnings.map(w=>`<li class="${w.level}">${esc(w.text)}</li>`).join("")}</ul>` : `<p>No se han detectado problemas en la configuración de red.</p>`;
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe de red · ${esc(mapTitle())}</title><style>
     body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#0F172A;margin:28px auto;max-width:960px;padding:0 20px;font-size:13px}

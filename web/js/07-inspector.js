@@ -131,6 +131,7 @@ function netPanel(n){
   if (n.type==="hostonly"){ const x=(h0.hostonly||[]).find(a=>a.name===n.name); if (x) info.push(["IP del PC",(x.ip||"—")+(x.mask?" / "+x.mask:"")]); }
   if (n.type==="nat") info.push(["Red típica","10.0.2.0/24 · puerta 10.0.2.2 · DNS 10.0.2.3"],["Desde fuera","Solo con reenvío de puertos"]);
   if (info.length) h += `<dl class="kv" style="padding-left:0">${info.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+  h += dhcpSection(n);
   h += `<div class="sect">Conectadas (${conn.length})</div><ul class="plain">${conn.map(e=>`<li><span class="dot ${e.vm.state==="running"?"running":""}"></span><a href="#" data-go="vm:${e.vm.uuid}" style="color:var(--ink);font-weight:600">${esc(e.vm.name)}</a><span style="color:var(--mute)">adap. ${e.nic.slot}</span><span class="sp" style="flex:1"></span><span class="mono">${esc(e.nic.guestIP||"")}</span></li>`).join("")}</ul>`;
   if (n.type!=="nat"){
     const cands = data.vms.filter(v=>isOff(v.state) && canWrite(v) && v.nics.some(x=>x.type==="none"));

@@ -23,6 +23,15 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 2.9
+- DHCP de VirtualBox para redes internas: al pulsar una red interna aparece
+  «Servidor DHCP de VirtualBox» para activarlo, cambiarlo o quitarlo. Propone
+  la red, el rango y la puerta de enlace a partir de las IP que ya tienen
+  las máquinas, comprueba que todo esté en la misma red (y que la IP del
+  servidor quede fuera del rango) y muestra el comando VBoxManage
+  dhcpserver. Se puede deshacer. Las redes con DHCP llevan la marca «DHCP»
+  en el mapa y en el informe.
+
 Novedades 2.8
 - Instantáneas en el panel de cada máquina: árbol con la instantánea de la
   que parte el estado actual («Estás aquí»), «Tomar instantánea» (también
