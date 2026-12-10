@@ -29,6 +29,7 @@ type HostInfo struct {
 	NatNets  []NatNet     `json:"natnets"`
 	IntNets  []string     `json:"intnets"`
 	DHCP     []DHCPServer `json:"dhcp"`
+	VMFolder string       `json:"vmFolder"` // carpeta por defecto de las máquinas
 	Version  string       `json:"version"`
 }
 
@@ -58,7 +59,17 @@ func invalidateHostCache() {
 func hostInfo() HostInfo {
 	h := HostInfo{Bridged: []HostIf{}, HostOnly: []HostIf{}, NatNets: []NatNet{}, IntNets: []string{}, DHCP: []DHCPServer{}}
 	var wg sync.WaitGroup
-	wg.Add(6)
+	wg.Add(7)
+	go func() {
+		defer wg.Done()
+		if out, err := vbox("list", "systemproperties"); err == nil {
+			for _, b := range parseBlocks(out) {
+				if f := b["Default machine folder"]; f != "" {
+					h.VMFolder = f
+				}
+			}
+		}
+	}()
 	go func() {
 		defer wg.Done()
 		if out, err := vbox("list", "dhcpservers"); err == nil {

@@ -23,6 +23,15 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 3.0
+- Clonar máquinas (botón «Clonar…» del panel o clic derecho), siempre con
+  MAC nuevas para que el clon no choque con la original:
+  · Clon enlazado (recomendado en el aula): se crea en segundos y ocupa muy
+    poco. Usa la instantánea actual o toma antes «Base para clones».
+  · Clon completo: copia independiente de los discos.
+  Se puede elegir la carpeta de destino (por defecto la de VirtualBox) y el
+  clon se añade al mapa y queda seleccionado.
+
 Novedades 2.9
 - DHCP de VirtualBox para redes internas: al pulsar una red interna aparece
   «Servidor DHCP de VirtualBox» para activarlo, cambiarlo o quitarlo. Propone

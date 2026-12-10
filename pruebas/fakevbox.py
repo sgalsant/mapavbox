@@ -93,6 +93,22 @@ def main(a):
             if rules: print("Port-forwarding (ipv4)\n" + "\n".join("        " + r for r in rules))
             print()
         return
+    if a[:2] == ["list", "systemproperties"]:
+        print("API version:                     7_0\nDefault machine folder:          /tmp/vms\nDefault hard disk format:        VDI"); return
+    if a[0] == "clonevm":
+        v = find(s, a[1]); name = a[a.index("--name")+1]
+        if any(x["name"] == name for x in s["vms"] if x.get("registered", True)):
+            print(f"VBoxManage: error: Machine settings file '{name}.vbox' already exists", file=sys.stderr); sys.exit(1)
+        if "--snapshot" in a and not any(x["uuid"] == a[a.index("--snapshot")+1] or x["name"] == a[a.index("--snapshot")+1] for x in v.get("snaps", [])):
+            print("VBoxManage: error: Could not find a snapshot", file=sys.stderr); sys.exit(1)
+        import copy
+        n = copy.deepcopy(v); k = sum(1 for x in s["vms"]) + 1
+        n.update(name=name, uuid="%08d-0000-0000-0000-%012d" % (70000000 + k, k), state="poweroff", guest={}, snaps=[], cur=None, description=v.get("description", ""))
+        for i, nic in n["nics"].items():
+            if nic["type"] != "none": nic["mac"] = "080027%06X" % random.randint(0, 0xFFFFFF)
+        d = f"/tmp/vms/{n['uuid'][:8]}"; os.makedirs(d, exist_ok=True); open(d + "/disk.vdi", "w").close()
+        s["vms"].append(n); save(s)
+        print("0%...10%...100%\nMachine has been successfully cloned as \"" + name + "\""); return
     if a[:2] == ["list", "dhcpservers"]:
         for d in s.get("dhcp", []):
             print(f"NetworkName:    {d['network']}\nDhcpd IP:       {d['ip']}\nLowerIPAddress: {d['lower']}\nUpperIPAddress: {d['upper']}\nNetworkMask:    {d['mask']}\nEnabled:        {'Yes' if d['enabled'] else 'No'}\nGlobal Configuration:\n    minLeaseTime:     default\n        1/legacy: {d['mask']}")

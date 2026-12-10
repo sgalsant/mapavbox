@@ -363,3 +363,7 @@ svg [data-stub]:active{cursor:grabbing}
 .snap .sn{flex:1;min-width:0;font-size:13px;word-break:break-word}
 .snap .sd{font-size:12px;color:var(--mute);white-space:pre-wrap;margin-top:2px}
 .chip.snow{color:#1D4ED8;border-color:#BFDBFE;background:#EFF6FF;font-size:10.5px;padding:0 7px;margin-left:6px}
+label.choice{cursor:pointer;font-weight:400}
+label.choice:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 3px #0F172A14}
+label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
+.cmd{word-break:normal;overflow-wrap:anywhere}

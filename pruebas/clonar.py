@@ -1,0 +1,36 @@
+import asyncio, json
+from playwright.async_api import async_playwright
+R="11111111-1111-1111-1111-111111111111"; W="55555555-5555-5555-5555-555555555555"; C2="44444444-4444-4444-4444-444444444444"
+def st(): return json.load(open("/tmp/fk/state.json"))
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
+        pg = await b.new_page(viewport={"width":1440,"height":900})
+        errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("http://127.0.0.1:47815/"); await pg.wait_for_timeout(2600)
+        await pg.click(f'[data-node="vm:{R}"] text >> nth=0'); await pg.wait_for_timeout(400)
+        print("router clonar desactivado:", await pg.is_disabled("#cloneBtn"), await pg.get_attribute("#cloneBtn","title"))
+        await pg.click(f'[data-node="vm:{W}"] text >> nth=0'); await pg.wait_for_timeout(400)
+        await pg.click("#cloneBtn"); await pg.wait_for_timeout(800)
+        print("nombre:", await pg.input_value("#clName"), "| modo:", await pg.eval_on_selector("input[name=clMode]:checked","x=>x.value"), "| carpeta:", await pg.input_value("#clFolder"))
+        print("preview:", await pg.inner_text("#clPrev"))
+        await pg.screenshot(path="/home/claude/shots/13-clonar.png")
+        await pg.fill("#clName", "Windows 10"); await pg.wait_for_timeout(600)
+        print("nombre repetido:", await pg.inner_text("#clPrev"))
+        await pg.fill("#clName", "Windows 10 alumno 1"); await pg.wait_for_timeout(600)
+        await pg.click("#clYes"); await pg.wait_for_timeout(3000)
+        s = st(); nv = next(v for v in s["vms"] if v["name"]=="Windows 10 alumno 1"); w = next(v for v in s["vms"] if v["uuid"]==W)
+        print("clon creado:", nv["uuid"], "| MAC distintas:", all(nv["nics"][k]["mac"]!=w["nics"][k]["mac"] for k in w["nics"] if w["nics"][k]["type"]!="none"))
+        print("instantánea base en original:", [x["name"] for x in w.get("snaps",[])])
+        print("en el mapa y seleccionado:", await pg.locator(f'[data-node="vm:{nv["uuid"]}"]').count(), (await pg.inner_text("#insp h3")))
+        # clon completo de la de solo lectura
+        await pg.click(f'[data-node="vm:{C2}"] text >> nth=0'); await pg.wait_for_timeout(400)
+        await pg.click("#cloneBtn"); await pg.wait_for_timeout(700)
+        print("enlazado desactivado:", await pg.is_disabled("input[name=clMode][value=linked]"), "| modo:", await pg.eval_on_selector("input[name=clMode]:checked","x=>x.value"))
+        print("preview2:", await pg.inner_text("#clPrev"))
+        await pg.fill("#clFolder", "relativa"); await pg.wait_for_timeout(600)
+        print("carpeta mala:", await pg.inner_text("#clPrev"))
+        await pg.click("#clNo"); await pg.wait_for_timeout(300)
+        print("errors", errs)
+        await b.close()
+asyncio.run(main())
