@@ -27,6 +27,10 @@ async function loadDetails(quiet, fresh){
   try{
     const j = await api("/api/details?ids="+ids.join(",")+(fresh?"&fresh=1":""));
     if (j.ok){
+      // Al arrancar una máquina, showvminfo puede fallar un instante (sesión bloqueada):
+      // se conservan sus datos anteriores en vez de quitarla del mapa.
+      const prev = new Map((data.vms||[]).filter(v=>v&&v.name).map(v=>[v.uuid, v]));
+      j.vms = (j.vms||[]).map(v => (!v || !v.name) && prev.has(v&&v.uuid) ? prev.get(v.uuid) : v);
       data = j;
       if (j.host && j.host.version) $("#vver").textContent = "VirtualBox " + j.host.version.split("r")[0];
       afterData(quiet);

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 var reUUID = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
@@ -238,7 +239,12 @@ func handleDetails(w http.ResponseWriter, r *http.Request) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			vms[i], _ = vmInfo(id)
+			var err error
+			if vms[i], err = vmInfo(id); err != nil {
+				// Al arrancar, la sesión puede estar bloqueada un instante: un reintento.
+				time.Sleep(400 * time.Millisecond)
+				vms[i], _ = vmInfo(id)
+			}
 		}(i, id)
 	}
 	var host HostInfo

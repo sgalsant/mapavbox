@@ -148,6 +148,12 @@ func planFwd(c FwdChange) ([][]string, VM, error) {
 	if err != nil {
 		return nil, VM{}, err
 	}
+	// El puerto del PC no debe usarlo otra regla (de cualquier máquina o Red NAT) ni otro programa.
+	if h := strings.TrimSpace(r.HostIP); !del && r.Proto == "tcp" && (h == "" || h == "127.0.0.1" || h == "0.0.0.0") {
+		if p := portProblem(r.HostPort, allForwardUses(), vm.UUID, ""); p != "" {
+			return nil, vm, errors.New(p + ". Elige otro puerto del PC")
+		}
+	}
 	if c.Via == "natnetwork" {
 		nn, err := cleanName(c.Network)
 		if err != nil {
@@ -219,6 +225,9 @@ func handleFwd(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errJSON(w, err, nil)
 		return
+	}
+	if !c.DryRun {
+		defer invalidateForwardUses()
 	}
 	verb := "Reenvío · añadir"
 	if c.Action == "delete" {

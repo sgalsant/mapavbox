@@ -412,3 +412,10 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .fb-list button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fb-list button small{color:var(--mute);font-size:11.5px}
 .fb-list [data-fbdir] .i{color:#CA8A04}
+/* Tarjeta recién añadida: llama la atención unos segundos (mapa y panel) */
+@keyframes freshGlow{0%,100%{filter:none}50%{filter:drop-shadow(0 0 5px #F59E0B) drop-shadow(0 0 12px #F59E0B)}}
+@keyframes freshCard{0%,100%{box-shadow:inset 0 0 0 1px #F59E0B;background:#FFFBEB}50%{box-shadow:inset 0 0 0 3px #F59E0B;background:#FEF3C7}}
+#vp g.fresh{animation:freshGlow 1.2s ease-in-out 5}
+.nic.fresh{border-color:#F59E0B;animation:freshCard 1.2s ease-out 5}
+.chip.freshchip{color:#92400E;border-color:#FCD34D;background:#FEF3C7;margin-left:6px}
+@media (prefers-reduced-motion:reduce){#vp g.fresh{animation:none;filter:drop-shadow(0 0 6px #F59E0B)}.nic.fresh{animation:none;background:#FFFBEB}}

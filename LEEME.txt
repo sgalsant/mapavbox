@@ -1,4 +1,4 @@
-MapaVBox 2.4 — Mapa de red de VirtualBox
+MapaVBox 3.6 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,26 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 3.6 (unión de las dos líneas de desarrollo)
+- Reúne la 2.4–2.5 hecha en el PC del autor con las 2.4–3.5 hechas aparte:
+  · Botones «>_ SSH» y «↗ WEB» en la caja de cada máquina del mapa, y
+    «Abrir web» en cada regla web del panel (prefiere la HTTPS).
+  · Reenvío de puertos: las reglas nuevas escuchan solo en 127.0.0.1 y no se
+    pueden crear en un puerto del PC que ya usa otra regla (de cualquier
+    máquina o Red NAT), otro programa o una reserva de Windows (Hyper-V,
+    WSL, Docker). El puerto propuesto ya tiene en cuenta todo eso.
+  · Al iniciar una máquina avisa si alguno de sus reenvíos no va a
+    funcionar porque su puerto está ocupado.
+  · Doble clic en una máquina apagada (o con estado guardado): pregunta si
+    iniciarla (o restaurarla), con las mismas comprobaciones que «Iniciar».
+  · Redes internas en una lista desplegable con las que existen y
+    «＋ Nueva red interna…» (también al unir dos máquinas).
+  · Una tarjeta recién añadida se resalta unos segundos en el mapa y en el
+    panel («Recién añadida»).
+  · Corregido: una máquina desaparecía un instante del mapa al iniciarla.
+  · Corregido: con Windows Terminal 1.25 «Abrir SSH» fallaba («El sistema no
+    puede encontrar el archivo especificado»).
 
 Novedades 3.5
 - Botón «Examinar…» en todos los campos donde se indica un archivo o una

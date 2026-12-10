@@ -64,6 +64,11 @@ async function doPower(uuid, action, btn){
   if ((action==="start"||action==="headless") && hostStats && hostStats.memAvailMB && vm.memory > hostStats.memAvailMB){
     if (!await askConfirm(`«${vm.name}» necesita ${fmtMem(vm.memory)} de RAM y este PC solo tiene ${fmtMem(hostStats.memAvailMB)} libres. Puede ir muy lenta o no arrancar.`, {title:"Poca memoria libre", ok:"Iniciar igualmente"})) return;
   }
+  if ((action==="start"||action==="headless") && (vm.forwards||[]).some(f=>f.via==="nat")){
+    const c = await apiSafe("/api/forward", {uuid, action:"startcheck"});
+    if (c.ok && c.problems.length && !await askConfirm(`Estos reenvíos de puertos no van a funcionar porque el puerto del PC ya está ocupado:\n\n· ${c.problems.join("\n· ")}\n\nPuedes arrancarla igualmente (el resto funcionará) o cancelar y cambiar el puerto en «Reenvío de puertos».`,
+        {title:`Puertos ocupados en «${vm.name}»`, ok:"Iniciar igualmente"})) return;
+  }
   document.querySelectorAll("[data-power]").forEach(x=>x.disabled=true);
   const wait = {start:"Iniciando…", headless:"Iniciando…", acpi:"Enviando orden de apagado…", savestate:"Guardando estado…"}[action];
   if (wait) toast(wait);

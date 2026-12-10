@@ -131,7 +131,7 @@ function svgContent(exp){
     const path = e.par ? `M${s.x},${s.y} Q${cx},${cy} ${t.x},${t.y}` : `M${s.x},${s.y} L${t.x},${t.y}`;
     const hl = selN && related.has("e:"+e.id);
     const dash = e.nic.cable ? "" : ' stroke-dasharray="7 6"';
-    E += `<g data-edge="${e.id}"${dim("e:"+e.id)}><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
+    E += `<g data-edge="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
          (selEdge===e.id ? `<path d="${path}" stroke="${col}" stroke-opacity=".22" stroke-width="12" fill="none" stroke-linecap="round"/>` : "")+
          `<path d="${path}" stroke="${col}" stroke-width="${hl?3.6:2.6}" fill="none" stroke-linecap="round"${dash}/></g>`;
     // etiqueta cerca de la VM
@@ -145,12 +145,12 @@ function svgContent(exp){
     let best = at(0.28);
     for (const tt of [0.28,0.4,0.2,0.5,0.34,0.6,0.15,0.7]){ const q=at(tt); if (!hits(q.x,q.y)){ best=q; break; } }
     const lx=best.x, ly=best.y; placed.push({x:lx,y:ly,w});
-    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id?2.4:1.3}"/>`+
+    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id?2.4:1.3}"/>`+
          `<text x="${lx}" y="${ly+4}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="#0F172A">${esc(txt)}</text></g>`;
   }
   for (const n of nodes){
     const p=pos[n.id], x=p.x-n.w/2, y=p.y-n.h/2, isSel = sel===n.id, prob=nodeProblems(n.id);
-    let g = `<g data-node="${esc(n.id)}" transform="translate(${x},${y})"${dim(n.id)}>`;
+    let g = `<g data-node="${esc(n.id)}" transform="translate(${x},${y})"${dim(n.id)}${isFresh(n.id)?' class="fresh"':""}>`;
     if (n.kind==="vm" && n.vm.description) g += `<title>${esc(n.vm.name+"\n\n"+n.vm.description)}</title>`;
     if (n.kind==="vm"){
       const vm=n.vm, sc=stColor(vm.state), on=vm.state==="running";
@@ -162,7 +162,7 @@ function svgContent(exp){
            `<text x="52" y="25" font-family="${FONT}" font-size="13.5" font-weight="700" fill="#0F172A">${esc(trunc(vm.name,19))}</text>`+
            `<circle cx="56" cy="40" r="3.6" fill="${sc}"/>`+
            `<text x="64" y="44" font-family="${FONT}" font-size="11" fill="#64748B">${esc(trunc(stLabel(vm.state)+(vm.osType?" · "+osShort(vm.osType):""),21))}</text>`+
-           `<text x="52" y="62" font-family="${MONO}" font-size="10.5" fill="#334155">${vm.cpus||"?"} vCPU · ${esc(fmtMem(vm.memory))}${(vm.forwards||[]).some(isSSHf)?' · <tspan fill="#0D9488" font-weight="700">SSH</tspan>':" RAM"}</text>`;
+           `<text x="52" y="62" font-family="${MONO}" font-size="10.5" fill="#334155">${vm.cpus||"?"} vCPU · ${esc(fmtMem(vm.memory))} RAM</text>`;
     } else {
       const ty=T[n.type]||T.generic, col=ty.color, missing = isMissing(n);
       const rx = n.type==="nat"? 12 : n.h/2;
@@ -184,6 +184,25 @@ function svgContent(exp){
       g += `<g data-port="${esc(n.id)}" style="cursor:${ok?"crosshair":"not-allowed"}"><title>${ok?"Arrastra hasta una red para conectar una tarjeta nueva (o hasta otra máquina para unirlas con una red interna)":!canWrite(n.vm)?"Solo lectura para tu usuario":!isOff(n.vm.state)?"Apaga la máquina para añadir tarjetas":"No quedan huecos para más tarjetas"}</title><circle cx="${n.w}" cy="${n.h/2}" r="10" fill="${ok?"#0F172A":"#CBD5E1"}" stroke="#fff" stroke-width="2"/><path d="M${n.w-4.5} ${n.h/2}h9M${n.w} ${n.h/2-4.5}v9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>`;
     }
     if (n.kind==="vm") g += stubsSVG(n);
+    // Botones «>_ SSH» y «↗ WEB» sobre el borde inferior de la caja (no en la imagen exportada)
+    const sshIdx = n.kind==="vm" && !exp ? (n.vm.forwards||[]).findIndex(isSSHf) : -1;
+    if (sshIdx>=0){
+      const live=isLive(n.vm.state), f=n.vm.forwards[sshIdx], bx=n.w-84, by=n.h-9;
+      g += `<g data-sshbtn="${esc(n.vm.uuid)}|${sshIdx}" style="cursor:${live?"pointer":"not-allowed"}"><title>${live?`Abrir SSH (puerto ${+f.hostPort} del PC → ${+f.guestPort} de la máquina)`:"Arranca la máquina para abrir SSH"}</title>`+
+           `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#0D9488":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
+           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">&gt;_ SSH</text></g>`;
+    }
+    // Si hay varias webs, se prefiere la HTTPS (el 80 suele redirigir al 443 del PC, que no es el reenviado)
+    const webF = n.kind==="vm" && !exp ? (n.vm.forwards||[]) : [];
+    const httpsIdx = webF.findIndex(f=>isWebf(f) && webURL(f).startsWith("https"));
+    const webIdx = httpsIdx>=0 ? httpsIdx : webF.findIndex(isWebf);
+    if (webIdx>=0){
+      const live=isLive(n.vm.state), f=n.vm.forwards[webIdx], bx=n.w-(sshIdx>=0?142:84), by=n.h-9;
+      const more=(n.vm.forwards||[]).filter(isWebf).length-1;
+      g += `<g data-webbtn="${esc(n.vm.uuid)}|${webIdx}" style="cursor:${live?"pointer":"not-allowed"}"><title>${live?`Abrir ${esc(webURL(f))} en el navegador (puerto ${f.guestPort} de la máquina)${more?`\nHay ${more} web más: ábrelas desde «Reenvío de puertos» en el panel derecho`:""}`:"Arranca la máquina para abrir su web"}</title>`+
+           `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#7C3AED":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
+           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">↗ WEB</text></g>`;
+    }
     if (n.kind==="vm" && !canWrite(n.vm)){
       g += `<g transform="translate(${n.w-22},${n.h-24})"><title>Solo lectura para tu usuario</title><path d="M3 8 V5.5 a4 4 0 0 1 8 0 V8" fill="none" stroke="#B91C1C" stroke-width="1.8"/><rect x="1" y="8" width="12" height="9" rx="2" fill="#B91C1C"/></g>`;
     }
@@ -206,7 +225,7 @@ function stubsSVG(n){
   let s = "";
   list.forEach((nic, i)=>{
     const row = Math.floor(i/per), inRow = Math.min(per, list.length-row*per), col = i%per;
-    const x0 = n.w/2 - (inRow*w + (inRow-1)*gap)/2, x = x0 + col*(w+gap), y = 72 + row*22;
+    const x0 = n.w/2 - (inRow*w + (inRow-1)*gap)/2, x = x0 + col*(w+gap), y = 70 + row*22;
     const id = vm.uuid+":"+nic.slot, on = selEdge===id;
     s += `<g data-stub="${id}" style="cursor:${can?"grab":"not-allowed"}"><title>${can?`Adaptador ${nic.slot} sin conectar: arrástralo a una red para conectarlo (o a un hueco para elegir la red). Clic para editarlo · Supr para eliminarlo`:canWrite(vm)?"Espera a que la máquina termine de cambiar de estado":"Solo lectura para tu usuario"}</title>`+
       `<rect x="${x}" y="${y}" width="${w}" height="18" rx="9" fill="${on?"#E2E8F0":"#F8FAFC"}" stroke="${on?"#475569":"#94A3B8"}" stroke-width="${on?2:1.3}" stroke-dasharray="4 3"/>`+

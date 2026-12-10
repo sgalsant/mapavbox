@@ -9,8 +9,31 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
+
+// writeLauncher crea un .cmd temporal que abre PowerShell con el script.
+// No lleva contraseñas: como mucho, la ruta del token cifrado de un solo uso.
+func writeLauncher(ps, encoded string) (string, error) {
+	dir := filepath.Join(sshDir(), "tmp")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "terminal-*.cmd")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString("@\"" + ps + "\" -NoLogo -NoExit -EncodedCommand " + encoded + " & exit\r\n")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
 
 var (
 	crypt32             = syscall.NewLazyDLL("crypt32.dll")
@@ -137,13 +160,24 @@ func openTerminal(title, encoded string) (string, error) {
 	if ps == "" {
 		return "", errors.New("no se encuentra powershell.exe")
 	}
-	if wt := findWT(); wt != "" {
-		t := strings.NewReplacer(";", ",", `"`, "'").Replace(title)
-		cmd := exec.Command(wt, "-w", "MapaVBox", "new-tab", "--title", t, "--suppressApplicationTitle",
-			ps, "-NoLogo", "-NoExit", "-EncodedCommand", encoded)
-		if err := cmd.Start(); err == nil {
-			go func() { _ = cmd.Wait() }()
-			return "tab", nil
+	// Una línea de un .cmd admite unos 8191 caracteres: si el script no cabe,
+	// se abre directamente una ventana de PowerShell.
+	if wt := findWT(); wt != "" && len(ps)+len(encoded) < 7800 {
+		// Windows Terminal 1.25 junta en una sola cadena entre comillas el
+		// programa y sus argumentos («El sistema no puede encontrar el archivo»):
+		// se le pasa un único argumento, un .cmd temporal que lanza PowerShell.
+		if launcher, err := writeLauncher(ps, encoded); err == nil {
+			t := strings.NewReplacer(";", ",", `"`, "'").Replace(title)
+			cmd := exec.Command(wt, "-w", "MapaVBox", "new-tab", "--title", t, "--suppressApplicationTitle", launcher)
+			if err := cmd.Start(); err == nil {
+				go func() {
+					_ = cmd.Wait()
+					time.Sleep(time.Minute) // Terminal lo lee al abrir la pestaña
+					_ = os.Remove(launcher)
+				}()
+				return "tab", nil
+			}
+			_ = os.Remove(launcher)
 		}
 	}
 	cmd := exec.Command(ps, "-NoLogo", "-NoExit", "-EncodedCommand", encoded)

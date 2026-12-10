@@ -1,3 +1,5 @@
 MapaVBox.exe
 *.exe
 *.broken
+*.exe~
+.atl/

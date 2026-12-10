@@ -36,7 +36,7 @@ async def main():
         # --- deshacer cambios de red (encendida) y de hardware (apagada)
         await pg.click(f'[data-node="vm:{R}"]'); await pg.wait_for_timeout(400)
         await pg.click('[data-edit="2"]'); await pg.wait_for_timeout(400)
-        await pg.fill('#edFields [data-f="net"]', 'OTRA'); await pg.wait_for_timeout(500)
+        await pg.select_option('#edFields [data-f="intsel"]', '__new'); await pg.fill('#edFields [data-f="net"]', 'OTRA'); await pg.wait_for_timeout(500)
         await pg.click('#edForm button[type=submit]'); await pg.wait_for_timeout(1800)
         print("adap2:", vm(R)["nics"]["2"]["net"])
         await pg.click(f'[data-node="vm:{W}"]'); await pg.wait_for_timeout(400)

@@ -32,12 +32,17 @@ function nicFormHTML(st, o){
   const type = st.type, opts = optionsFor(type), seq = ++nicFormSeq;
   let net = st.network;
   if ((type==="bridged"||type==="hostonly"||type==="natnetwork") && net!=="__new" && !opts.some(x=>x[0]===net)){ if (!net || type!=="natnetwork") net = opts[0]?.[0] || net; }
-  if (type==="intnet" && !net) net = o.suggestNew ? uniqueIntnet() : knownIntnets()[0];
+  const known = realIntnets();
+  if (type==="intnet" && !net) net = o.suggestNew || !known.length ? uniqueIntnet() : known[0];
   st.network = net;
+  // Red interna: lista desplegable con las que existen y «Nueva…», que muestra el campo del nombre.
+  // (Un <datalist> no sirve: el navegador solo sugiere las que coinciden con lo ya escrito y parece vacío.)
+  const isNewNet = type==="intnet" && (st.intNew ?? !known.includes(net));
   const sim = type==="intnet" ? similarIntnet(net) : null;
   let h = `<label>Conectado a<select data-f="type">${types.map(t=>`<option value="${t}" ${t===type?"selected":""}>${T[t].label}</option>`).join("")}</select><span class="hint">${esc(T[type].desc)}</span></label>`;
-  if (type==="intnet") h += `<label>Nombre de la red interna<input type="text" data-f="net" list="dlInt${seq}" value="${esc(net)}" autocomplete="off" spellcheck="false"><datalist id="dlInt${seq}">${knownIntnets().map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
-      <span class="hint">Las máquinas se ven solo si el nombre es idéntico.${knownIntnets().length?" Redes ya usadas: "+knownIntnets().map(x=>"«"+esc(x)+"»").join(", "):""}</span>
+  if (type==="intnet") h += `<label>Red interna<select data-f="intsel">${known.map(x=>`<option value="${esc(x)}" ${!isNewNet&&x===net?"selected":""}>${esc(x)}</option>`).join("")}<option value="__new" ${isNewNet?"selected":""}>＋ Nueva red interna…</option></select>
+      <input type="text" data-f="net" value="${esc(net)}" autocomplete="off" spellcheck="false" placeholder="Nombre de la red interna nueva" style="display:${isNewNet?"":"none"};margin-top:6px">
+      <span class="hint">Elige una que ya existe para conectarla con esas máquinas, o crea una nueva. Las máquinas se ven solo si el nombre es idéntico (distingue mayúsculas).</span>
       <span class="hint" data-f="netwarn" style="color:var(--warn);${sim?"":"display:none"}">${sim?`Ya existe «${esc(sim)}»: para VirtualBox «${esc(net)}» sería otra red distinta.`:""}</span></label>`;
   if (type==="bridged"||type==="hostonly"||type==="natnetwork"){
     h += `<label>${type==="bridged"?"Tarjeta física del PC":type==="hostonly"?"Adaptador solo-anfitrión":"Red NAT"}<select data-f="net">${opts.map(x=>`<option value="${esc(x[0])}" ${x[0]===net?"selected":""}>${esc(x[1])}</option>`).join("")}`+
@@ -70,7 +75,15 @@ function mountNicForm(box, st, o){
   const f = k => box.querySelector(`[data-f="${k}"]`);
   const changed = ()=>{ o.onChange && o.onChange(); };
   const keep = ()=>{ if (f("model")) st.nicType=f("model").value; st.cable=f("cable").checked; if (f("mac")) st.newMac=f("mac").checked; };
-  f("type").onchange = e=>{ if (stale()) return; keep(); st.type=e.target.value; st.network=""; st.newNat=false; mountNicForm(box, st, o); changed(); };
+  f("type").onchange = e=>{ if (stale()) return; keep(); st.type=e.target.value; st.network=""; st.newNat=false; st.intNew=undefined; mountNicForm(box, st, o); changed(); };
+  const isel = f("intsel");
+  if (isel) isel.onchange = ()=>{
+    if (stale()) return;
+    const t = f("net");
+    if (isel.value==="__new"){ st.intNew = true; t.style.display=""; if (realIntnets().includes(t.value)) t.value = uniqueIntnet(); t.focus(); t.select(); }
+    else { st.intNew = false; t.style.display="none"; t.value = isel.value; }
+    t.dispatchEvent(new Event("input"));
+  };
   const net = f("net");
   if (net){
     const h = e=>{

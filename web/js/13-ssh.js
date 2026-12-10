@@ -33,9 +33,10 @@ function fwdSection(vm){
   let h = `<div class="sect">Reenvío de puertos${F.length?` (${F.length})`:""}</div>`;
   if (!F.length) h += `<div class="hint" style="margin-top:0">No tiene reglas. Para entrar desde el PC a una máquina en NAT (por ejemplo por SSH) hay que reenviar un puerto del PC a uno de la máquina, como 2222 → 22.</div>`;
   h += `<ul class="plain">` + F.map((f,i)=>{
-    const ssh = isSSHf(f), t = targets.find(x=>x.via===f.via && x.slot===f.slot);
+    const ssh = isSSHf(f), web = isWebf(f), t = targets.find(x=>x.via===f.via && x.slot===f.slot);
     return `<li class="fwr"><div class="fwh"><b>${esc(f.name)}</b><span class="chip fwp">${esc(f.proto.toUpperCase())}</span><span class="sp"></span>
       ${ssh?`<button class="btn sm ${live?"pri":""}" data-ssh="${vm.uuid}|${i}" ${live?"":'disabled title="Arranca la máquina primero"'}>${I("terminal")}Abrir SSH</button>`:""}
+      ${web?`<button class="btn sm" data-web="${vm.uuid}|${i}" ${live?`title="${esc(webURL(f))}"`:'disabled title="Arranca la máquina primero"'}>${I("link")}Abrir web</button>`:""}
       <button class="btn sm ico dan" data-fwddel="${vm.uuid}|${i}" title="Quitar esta regla" ${canEditFwd(vm,t)?"":"disabled"}>${I("trash")}</button></div>
       <div class="fwa"><span class="mono">${esc(f.hostIP||"127.0.0.1")}:${f.hostPort}</span><span class="arr">→</span><span class="mono">${esc(f.guestIP||"máquina")}:${f.guestPort}</span></div>
       <div class="fwm">Adap. ${f.slot} · ${f.via==="nat"?"NAT":"Red NAT «"+esc(f.network)+"»"}</div></li>`;
@@ -73,7 +74,8 @@ function fwdPayload(vm, action, rule, t){
 }
 function fwdDraftRule(){
   const d = fwdDraft;
-  return {name:d.name.trim(), proto:d.proto, hostIP:"", hostPort:+d.hostPort||0, guestIP:d.target.startsWith("natnetwork")?d.guestIP.trim():"", guestPort:+d.guestPort||0};
+  // Siempre en 127.0.0.1: solo este PC puede entrar (no el resto del aula) y Windows no pide permiso al Firewall.
+  return {name:d.name.trim(), proto:d.proto, hostIP:"127.0.0.1", hostPort:+d.hostPort||0, guestIP:d.target.startsWith("natnetwork")?d.guestIP.trim():"", guestPort:+d.guestPort||0};
 }
 const fwdPreview = debounce(async ()=>{
   const p = $("#fwPrev"); if (!p || !fwdDraft) return;
@@ -90,18 +92,26 @@ function uniqueRuleName(vm, base){
   let n = base, i = 2; while (used.has(n.toLowerCase())) n = base + (i++);
   return n;
 }
+// Pide al servidor el primer puerto del PC libre de verdad (otras máquinas, Redes NAT, programas, reservas de Windows).
+async function suggestHostPort(base){
+  const d = fwdDraft; if (!d || d.proto!=="tcp") return;
+  const seq = d.seq = (d.seq||0)+1;
+  const j = await apiSafe("/api/forward", {uuid:d.uuid, action:"suggest", hostPort:base});
+  if (fwdDraft!==d || d.seq!==seq || !j.ok || !j.hostPort || String(d.hostPort)!==String(d.autoPort)) return; // el alumno ya lo cambió
+  d.hostPort = d.autoPort = j.hostPort; renderInspector();
+}
 function startFwd(vm){
   const t = fwdTargets(vm).find(x=>canEditFwd(vm,x)); if (!t) return;
   const p = FWD_PRESETS[0], hostPort = freeHostPort(p[1], p[3]);
-  fwdDraft = {uuid:vm.uuid, preset:0, name:uniqueRuleName(vm, "ssh"), proto:p[1], hostPort, guestPort:p[2], guestIP:"", target:t.key};
-  renderInspector();
+  fwdDraft = {uuid:vm.uuid, preset:0, name:uniqueRuleName(vm, "ssh"), proto:p[1], hostPort, autoPort:hostPort, guestPort:p[2], guestIP:"", target:t.key};
+  renderInspector(); suggestHostPort(hostPort);
 }
 function fwdSync(changedPreset){
   const d = fwdDraft;
   if (changedPreset){
     const p = FWD_PRESETS[+$("#fwPreset").value]; d.preset = +$("#fwPreset").value;
-    if (p[2]){ d.proto=p[1]; d.guestPort=p[2]; d.hostPort=freeHostPort(p[1], p[3]); d.name=uniqueRuleName(data.vms.find(v=>v.uuid===d.uuid), p[0].split(" ")[0].toLowerCase()); }
-    renderInspector(); return;
+    if (p[2]){ d.proto=p[1]; d.guestPort=p[2]; d.hostPort=d.autoPort=freeHostPort(p[1], p[3]); d.name=uniqueRuleName(data.vms.find(v=>v.uuid===d.uuid), p[0].split(" ")[0].toLowerCase()); }
+    renderInspector(); if (p[2]) suggestHostPort(d.hostPort); return;
   }
   d.hostPort = $("#fwHost").value.trim(); d.guestPort = $("#fwGuest").value.trim(); d.proto = $("#fwProto").value; d.name = $("#fwName").value;
   if ($("#fwTarget") && $("#fwTarget").value!==d.target){ d.target = $("#fwTarget").value; d.guestIP=""; renderInspector(); return; }
@@ -180,3 +190,4 @@ async function openSSH(uuid, idx){
   };
 }
 $("#insp").addEventListener("click", e=>{ const b=e.target.closest("[data-ssh]"); if (b){ const [u,i]=b.dataset.ssh.split("|"); openSSH(u, +i); } });
+$("#insp").addEventListener("click", e=>{ const b=e.target.closest("[data-web]"); if (b && !b.disabled){ const [u,i]=b.dataset.web.split("|"); openWeb(u, +i); } });

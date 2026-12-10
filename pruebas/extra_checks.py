@@ -9,7 +9,7 @@ async def main():
         # editar tarjeta: vista previa del comando
         await pg.click('[data-node="vm:11111111-1111-1111-1111-111111111111"]'); await pg.wait_for_timeout(400)
         await pg.click('[data-edit="2"]'); await pg.wait_for_timeout(300)
-        await pg.fill('#edFields [data-f="net"]','LAN2'); await pg.wait_for_timeout(700)
+        await pg.select_option('#edFields [data-f="intsel"]', '__new'); await pg.fill('#edFields [data-f="net"]','LAN2'); await pg.wait_for_timeout(700)
         print("preview nic:", await pg.inner_text('#preview'))
         await pg.click('#fCancel')
         # modal SSH: abrir, Esc cierra

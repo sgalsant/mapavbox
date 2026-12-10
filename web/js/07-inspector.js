@@ -19,10 +19,13 @@ function renderInspector(){
   if (n.kind==="vm" && fwdDraft && fwdDraft.uuid===n.vm.uuid && $("#fwdForm")) fwdPreview();
   if (n.kind==="vm"){ hwHints(); if (hwDraft && hwDraft.uuid===n.vm.uuid) hwUpdate("cpus"); loadBackups(n.vm.uuid, n.vm); }
   if (editing) wireForm();
+  // Llevar la vista a la tarjeta recién añadida (una sola vez)
+  const fc = el.querySelector(".nic.fresh");
+  if (fc && !fresh.scrolled){ fresh.scrolled = true; fc.scrollIntoView({block:"center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
 }
 function helpPanel(){
   return `<h3>Cómo leer el mapa</h3><div class="sub">Cada caja blanca es una máquina virtual; cada píldora de color, una red. Las líneas son las tarjetas de red (Adaptador 1, 2…).</div>
-  <div class="note blue">Pulsa una máquina para ver y <b>editar sus tarjetas de red</b>, o pulsa una red para ver quién está conectado. Arrastra para mover; rueda del ratón para acercar. <b>Doble clic</b> en una máquina encendida para ver su ventana y <b>clic derecho</b> para encenderla, apagarla o abrir SSH.<br><kbd>F</kbd> encuadrar · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer · <kbd>Esc</kbd> cancelar · <kbd>Supr</kbd> quitar la conexión seleccionada</div>
+  <div class="note blue">Pulsa una máquina para ver y <b>editar sus tarjetas de red</b>, o pulsa una red para ver quién está conectado. Arrastra para mover; rueda del ratón para acercar. <b>Doble clic</b> en una máquina para ver su ventana (si está apagada, pregunta si quieres iniciarla) y <b>clic derecho</b> para encenderla, apagarla o abrir SSH.<br><kbd>F</kbd> encuadrar · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer · <kbd>Esc</kbd> cancelar · <kbd>Supr</kbd> quitar la conexión seleccionada</div>
   <div class="note ic">${I("plug")}<div><b>Conectar arrastrando:</b> arrastra el <b>+</b> de una máquina apagada hasta una red (o hasta otra máquina para unirlas con una red interna nueva). Para cambiar de red un adaptador, arrastra su etiqueta «Adap. N» hasta otra red.</div></div>
   <div class="note ic">${I("life")}<div>Antes de cada cambio, MapaVBox guarda una <b>copia del archivo .vbox</b> de la máquina. Si algo sale mal, ábrela y pulsa «Restaurar» en «Copias de seguridad».</div></div>
   <div class="sect">Tipos de conexión de VirtualBox</div>
@@ -61,7 +64,8 @@ function vmPanel(vm){
 function nicCard(vm, n, isNew){
   const ed = editing && editing.uuid===vm.uuid && editing.slot===n.slot;
   const col = isNew? "#0F172A" : (T[n.type]||T.generic).color;
-  let h = `<div class="nic ${ed?"editing":""}"><div class="nichead" style="border-left-color:${col}"><span class="t">Adaptador ${n.slot}</span>${isNew?'<span class="chip" style="color:#0F172A;border-color:#CBD5E1">Nueva</span>':typeBadge(n.type)}<span class="sp"></span>`+
+  const fr = !isNew && isFreshCard(vm.uuid, n.slot);
+  let h = `<div class="nic ${ed?"editing":""} ${fr?"fresh":""}"><div class="nichead" style="border-left-color:${col}"><span class="t">Adaptador ${n.slot}</span>${isNew?'<span class="chip" style="color:#0F172A;border-color:#CBD5E1">Nueva</span>':typeBadge(n.type)}${fr?'<span class="chip freshchip">Recién añadida</span>':""}<span class="sp"></span>`+
     (!isNew && !ed ? `<button class="btn sm" data-edit="${n.slot}" ${(isOff(vm.state)||isLive(vm.state)) && canWrite(vm)?"":"disabled"} ${canWrite(vm)?"":'title="Solo lectura para tu usuario"'}>Editar</button>`:"")+`</div>`;
   if (!isNew){
     h += `<dl class="kv">`;
@@ -81,6 +85,11 @@ function optionsFor(type, current){
   if (type==="hostonly") return (h.hostonly||[]).map(b=>[b.name, b.name+(b.ip?" — "+b.ip:"")]);
   if (type==="natnetwork") return (h.natnets||[]).map(b=>[b.name, b.name+(b.cidr?" — "+b.cidr:"")+(b.enabled?"":" (deshabilitada)")]);
   return [];
+}
+// Redes internas que existen de verdad (sin el «intnet» de reserva de knownIntnets).
+function realIntnets(){
+  const s=new Set(data.host.intnets||[]); for (const vm of data.vms) for (const n of vm.nics||[]) if (n.type==="intnet"&&n.network) s.add(n.network);
+  return [...s].sort();
 }
 function knownIntnets(){
   const s=new Set(data.host.intnets||[]); for (const vm of data.vms) for (const n of vm.nics||[]) if (n.type==="intnet"&&n.network) s.add(n.network);

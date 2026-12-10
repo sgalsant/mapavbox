@@ -119,6 +119,10 @@ async function applyNic(change){
   logCommands(j);
   if (!j.ok){ toast(j.error, true); dockTab="log"; renderDock(); return false; }
   if (!(j.commands||[]).length){ toast("No había nada que cambiar"); return true; }
+  if (cur && cur.type==="none" && change.type!=="none" && !change.dryRun){ // tarjeta nueva: resaltarla
+    markFresh(vm, change.slot, change.type==="null" ? null : nodeIdFor(change.type, change.network, vm, change.slot));
+    if (!undoGroup && sel !== "vm:"+vm.uuid){ sel = "vm:"+vm.uuid; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; }
+  }
   if (cur && !change.dryRun){
     const back = {uuid:change.uuid, slot:change.slot, type:cur.type, network:cur.network||"", nicType:cur.type==="none"?"":(cur.nicType||""),
                   cable:cur.cable, newMac:false, mac: cur.type==="none" ? "" : cur.mac};

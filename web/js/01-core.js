@@ -75,6 +75,28 @@ const stColor = s => (STATE[s]||[0,"#94A3B8"])[1];
 const isOff = s => s==="poweroff" || s==="aborted" || s==="aborted-saved";
 const isLive = s => s==="running" || s==="paused";
 const isSSHf = f => f.proto==="tcp" && (f.guestPort===22 || /ssh/i.test(f.name));
+const isWebf = f => f.proto==="tcp" && !isSSHf(f) && ([80,443,8080,8443].includes(f.guestPort) || /https?|web/i.test(f.name));
+const fwdHost = f => (f.hostIP && f.hostIP!=="0.0.0.0") ? f.hostIP : "127.0.0.1";
+const webURL = f => ([443,8443].includes(f.guestPort) || /https/i.test(f.name) ? "https" : "http") + "://" + fwdHost(f) + ":" + f.hostPort + "/";
+function openWeb(uuid, idx){
+  const vm = data.vms.find(v=>v.uuid===uuid), f = vm && (vm.forwards||[])[idx]; if (!f) return;
+  if (!isLive(vm.state)){ toast(`«${vm.name}» está ${stLabel(vm.state).toLowerCase()}: arráncala para abrir su web`); return; }
+  window.open(webURL(f), "_blank", "noopener");
+  toast("Abriendo " + webURL(f) + (webURL(f).startsWith("https") ? " · si el certificado es autofirmado, el navegador avisará" : ""));
+}
+// Tarjetas recién añadidas: se resaltan unos segundos en el mapa y en el panel
+// para llevar la atención del alumno a lo que acaba de cambiar.
+let fresh = {ids:new Set(), cards:new Set(), until:0, scrolled:false};
+function markFresh(vm, slot, netId){
+  if (Date.now() > fresh.until) fresh = {ids:new Set(), cards:new Set(), until:0, scrolled:false};
+  fresh.ids.add("vm:"+vm.uuid); fresh.ids.add(vm.uuid+":"+slot); if (netId) fresh.ids.add(netId);
+  fresh.cards.add(vm.uuid+":"+slot);
+  fresh.until = Date.now()+6000; fresh.scrolled = false;
+  clearTimeout(markFresh.t);
+  markFresh.t = setTimeout(()=>{ document.querySelectorAll(".fresh").forEach(e=>e.classList.remove("fresh")); document.querySelectorAll(".freshchip").forEach(e=>e.remove()); }, 6100);
+}
+const isFresh = id => Date.now() < fresh.until && fresh.ids.has(id);
+const isFreshCard = (uuid, slot) => Date.now() < fresh.until && fresh.cards.has(uuid+":"+slot);
 const fmtMem = mb => !mb ? "?" : mb>=1024 ? (mb/1024).toFixed(mb%1024?1:0).replace(".",",")+" GB" : mb+" MB";
 
 /* ---------- API ---------- */
