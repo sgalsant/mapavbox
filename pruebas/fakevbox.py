@@ -102,6 +102,18 @@ def main(a):
         d = v.get("description", "").replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
         print(f'description="{d}"')
         print(f'name="{v["name"]}"\ngroups="/"\nostype="{v["ostype"]}"\nUUID="{v["uuid"]}"\nchipset="piix3"\nmemory={v.get("memory",2048)}\nvram={v.get("vram",16)}\ncpus={v.get("cpus",1)}\nVMState="{v["state"]}"\nCfgFile="/tmp/vms/{v["uuid"][:8]}/vm.vbox"\n"SATA-0-0"="/tmp/vms/{v["uuid"][:8]}/disk.vdi"\n"SATA-ImageUUID-0-0"="abc"')
+        snaps = v.get("snaps", [])
+        def walk(parent, key):
+            kids = [x for x in snaps if x["parent"] == parent]
+            for k, x in enumerate(kids):
+                kk = key if parent is None else f"{key}-{k+1}"
+                print(f'SnapshotName{kk}="{x["name"]}"\nSnapshotUUID{kk}="{x["uuid"]}"')
+                if x["desc"]: print(f'SnapshotDescription{kk}="{x["desc"]}"')
+                walk(x["uuid"], kk)
+        walk(None, "")
+        if v.get("cur"):
+            c = next(x for x in snaps if x["uuid"] == v["cur"])
+            print(f'CurrentSnapshotName="{c["name"]}"\nCurrentSnapshotUUID="{c["uuid"]}"')
         for i in range(1, 9):
             n = v["nics"][str(i)]
             print(f'nic{i}="{n["type"]}"')
@@ -113,6 +125,26 @@ def main(a):
                 print(f'natnet{i}="nat"')
                 for k, r in enumerate(n.get("fwd", [])): print(f'Forwarding({k})="{r}"')
         return
+    if a[0] == "snapshot":
+        v = find(s, a[1]); snaps = v.setdefault("snaps", []); op = a[2]
+        if op == "take":
+            if any(x["name"] == a[3] for x in snaps) and False: pass
+            d = a[a.index("--description")+1] if "--description" in a else ""
+            u = "5a%06d-0000-0000-0000-%012d" % (random.randint(0, 999999), len(snaps)+1)
+            snaps.append({"uuid": u, "name": a[3], "desc": d, "parent": v.get("cur")}); v["cur"] = u
+            print("0%...10%...100%"); save(s); return
+        x = next((x for x in snaps if x["uuid"] == a[3].lower() or x["name"] == a[3]), None)
+        if not x: print("VBoxManage: error: Could not find a snapshot", file=sys.stderr); sys.exit(1)
+        if op == "restore":
+            if v["state"] in ("running", "paused"):
+                print("VBoxManage: error: The machine is locked for a session", file=sys.stderr); sys.exit(1)
+            v["cur"] = x["uuid"]; v["state"] = "poweroff"; save(s); return
+        if op == "delete":
+            for y in snaps:
+                if y["parent"] == x["uuid"]: y["parent"] = x["parent"]
+            snaps.remove(x)
+            if v.get("cur") == x["uuid"]: v["cur"] = x["parent"]
+            save(s); return
     if a[:2] == ["guestproperty", "enumerate"]:
         v = find(s, a[2])
         for idx, (mac, (ip, mask)) in enumerate(v.get("guest", {}).items()):

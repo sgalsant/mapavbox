@@ -27,12 +27,20 @@ func fileExists(p string) bool {
 }
 
 func vbox(args ...string) (string, error) {
+	limit := 90 * time.Second
+	if len(args) > 0 && (args[0] == "snapshot" || args[0] == "clonevm") {
+		limit = 20 * time.Minute // copian discos o memoria: pueden tardar
+	}
+	return vboxT(limit, args...)
+}
+
+func vboxT(limit time.Duration, args ...string) (string, error) {
 	vp := getVBox()
 	if vp == "" {
 		return "", errors.New("no se encuentra VBoxManage: indica su ruta en Ajustes")
 	}
 	// límite de tiempo: si VirtualBox se cuelga, la interfaz no se queda esperando para siempre
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, vp, args...)
 	hideWindow(cmd)
@@ -47,7 +55,7 @@ func vbox(args ...string) (string, error) {
 			msg = strings.TrimSpace(o)
 		}
 		if ctx.Err() != nil {
-			msg = "VirtualBox no responde (más de 90 s). Prueba a cerrar y abrir VirtualBox."
+			msg = fmt.Sprintf("VirtualBox no responde (más de %d s). Prueba a cerrar y abrir VirtualBox.", int(limit.Seconds()))
 		}
 		if msg == "" {
 			msg = err.Error()

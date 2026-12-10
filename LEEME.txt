@@ -23,6 +23,15 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 2.8
+- Instantáneas en el panel de cada máquina: árbol con la instantánea de la
+  que parte el estado actual («Estás aquí»), «Tomar instantánea» (también
+  con la máquina encendida y desde el clic derecho), «Volver» a una
+  instantánea (máquina apagada o con estado guardado) y borrarla. Pide
+  confirmación y muestra el comando VBoxManage snapshot.
+- Las órdenes largas (instantáneas) esperan hasta 20 minutos a VirtualBox
+  en lugar de 90 segundos.
+
 Novedades 2.7
 - Las tarjetas instaladas pero «No conectadas» se ven en el mapa como una
   pastilla discontinua «Adap. N · libre» dentro de la máquina. Se pueden

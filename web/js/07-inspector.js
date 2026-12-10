@@ -48,6 +48,7 @@ function vmPanel(vm){
   if (live && !vm.guestInfo) h += `<div class="note">No veo sus IPs: instala las <b>Guest Additions</b> en la máquina para que aparezcan.</div>`;
   if (vw.length) h += `<div class="sect">Avisos</div>` + vw.map(w=>`<div class="rv" style="cursor:default"><span class="lvl ${w.level}">${w.level==="info"?"i":"!"}</span><div class="tx">${esc(w.text)}</div></div>`).join("");
   h += fwdSection(vm);
+  h += snapSection(vm);
   h += hwSection(vm);
   h += `<div class="sect">Tarjetas de red (${act.length})</div>`;
   for (const n of act) h += nicCard(vm, n);

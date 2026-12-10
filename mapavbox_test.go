@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -131,5 +132,35 @@ func TestNoUnreplacedPlaceholders(t *testing.T) {
 	}
 	if !strings.Contains(string(b), "__TOKEN__") {
 		t.Error("la página debe llevar el marcador __TOKEN__")
+	}
+}
+
+func TestParseSnapshots(t *testing.T) {
+	m := parseMachineReadable(`SnapshotName="Base"
+SnapshotUUID="AAAA0000-0000-0000-0000-000000000001"
+SnapshotName-1="Práctica 1"
+SnapshotUUID-1="aaaa0000-0000-0000-0000-000000000002"
+SnapshotDescription-1="con DHCP"
+SnapshotName-1-1="Práctica 1b"
+SnapshotUUID-1-1="aaaa0000-0000-0000-0000-000000000004"
+SnapshotName-2="Otra rama"
+SnapshotUUID-2="aaaa0000-0000-0000-0000-000000000003"
+CurrentSnapshotName="Práctica 1"
+CurrentSnapshotUUID="aaaa0000-0000-0000-0000-000000000002"
+`)
+	s := parseSnapshots(m)
+	got := []string{}
+	for _, x := range s {
+		got = append(got, fmt.Sprintf("%d:%s:%v", x.Depth, x.Name, x.Current))
+	}
+	want := "0:Base:false 1:Práctica 1:true 2:Práctica 1b:false 1:Otra rama:false"
+	if strings.Join(got, " ") != want {
+		t.Fatalf("got %v", got)
+	}
+	if s[0].UUID != "aaaa0000-0000-0000-0000-000000000001" || s[1].Desc != "con DHCP" {
+		t.Fatalf("uuid/desc: %+v", s[:2])
+	}
+	if len(parseSnapshots(map[string]string{})) != 0 {
+		t.Fatal("sin instantáneas debe devolver lista vacía")
 	}
 }

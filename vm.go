@@ -46,14 +46,15 @@ type VM struct {
 	VRAM         int    `json:"vram"`
 	NICs         []NIC  `json:"nics"`
 	// permisos del usuario actual sobre los archivos de la VM
-	Writable     bool      `json:"writable"`
-	ReadOnlyWhy  string    `json:"readOnlyWhy,omitempty"`
-	Folder       string    `json:"folder,omitempty"`
-	DisksBlocked []string  `json:"disksBlocked,omitempty"`
-	DisksMissing []string  `json:"disksMissing,omitempty"`
-	Forwards     []PortFwd `json:"forwards"`
-	Guest        bool      `json:"guestInfo"`
-	Error        string    `json:"error,omitempty"`
+	Writable     bool       `json:"writable"`
+	ReadOnlyWhy  string     `json:"readOnlyWhy,omitempty"`
+	Folder       string     `json:"folder,omitempty"`
+	DisksBlocked []string   `json:"disksBlocked,omitempty"`
+	DisksMissing []string   `json:"disksMissing,omitempty"`
+	Forwards     []PortFwd  `json:"forwards"`
+	Snapshots    []Snapshot `json:"snapshots"`
+	Guest        bool       `json:"guestInfo"`
+	Error        string     `json:"error,omitempty"`
 }
 
 type VMListItem struct {
@@ -142,6 +143,7 @@ func vmInfo(uuid string) (VM, error) {
 	vm.Memory, _ = strconv.Atoi(m["memory"])
 	vm.VRAM, _ = strconv.Atoi(m["vram"])
 	checkVMPerms(&vm, m)
+	vm.Snapshots = parseSnapshots(m)
 	vm.Forwards = parseNatForwards(out)
 	if vm.Forwards == nil {
 		vm.Forwards = []PortFwd{}

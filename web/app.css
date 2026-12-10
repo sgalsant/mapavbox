@@ -355,3 +355,11 @@ ul.plain li.fwr{display:block;padding:9px 0}
 .choice:disabled{opacity:.5;cursor:not-allowed}
 .legstub{font:600 9.5px var(--mono);color:#334155;border:1.3px dashed #94A3B8;border-radius:8px;padding:0 5px;background:#F8FAFC;margin-right:2px}
 svg [data-stub]:active{cursor:grabbing}
+/* instantáneas */
+.snaps{position:relative;margin:2px 0 8px}
+.snap{display:flex;align-items:flex-start;gap:8px;padding:7px 0 7px calc(var(--d)*16px);border-bottom:1px solid #F1F5F9;position:relative}
+.snap .sdot{flex:none;width:11px;height:11px;border-radius:50%;border:2px solid #94A3B8;background:#fff;margin-top:4px}
+.snap .sdot.cur{border-color:#2563EB;background:#2563EB;box-shadow:0 0 0 3px #2563EB26}
+.snap .sn{flex:1;min-width:0;font-size:13px;word-break:break-word}
+.snap .sd{font-size:12px;color:var(--mute);white-space:pre-wrap;margin-top:2px}
+.chip.snow{color:#1D4ED8;border-color:#BFDBFE;background:#EFF6FF;font-size:10.5px;padding:0 7px;margin-left:6px}

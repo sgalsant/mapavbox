@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.7** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.8** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -32,6 +32,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `05-paneles.js`: pila de **Deshacer** (`pushUndo(label, paso)`, `withUndoGroup`, `offerUndo`, `undoLast`; botón de cabecera y Ctrl+Z). Todo cambio nuevo debe apilar su paso inverso. `applyNic` ya lo hace (guarda tipo, red, modelo, cable y MAC).
 - `09-cabecera.js`: imagen PNG (`mapSVG`/`exportPNG`) e **Informe** imprimible (`reportHTML`/`openReport`). Atajos: F encuadra, +/− zoom, Ctrl+Z deshace, Supr quita la conexión seleccionada (`selEdge` + `deleteEdge` en `08-lienzo.js`, diálogo `askChoice` de `01-core.js`).
 - Tarjetas «No conectadas» (tipo `null`): `unattachedNics`/`stubsSVG` en `03-mapa.js` (pastillas `data-stub` dentro de la caja, que crece), `stubEdge` y arrastre `rewire` con `stub:true` en `08-lienzo.js`; `openNicDialog({fixed})` configura ese adaptador en vez de añadir uno.
+- `snapshots.go` + `19-instantaneas.js`: instantáneas (`/api/snapshot`, acciones take/restore/delete; el árbol sale de `showvminfo` con `parseSnapshots`). `vbox()` da 20 min a `snapshot`/`clonevm`.
 - `10-encendido.js`: `powerActions(vm)` es la única lista de acciones de encendido; la usan el panel y el menú contextual (`openVMMenu`, clic derecho en el mapa).
 - `13-ssh.js`: sección de reenvíos con editor (plantillas SSH/HTTP/HTTPS/RDP/FTP/DNS, puerto libre del PC, nombre de regla único, vista previa del comando).
 - `06-nicform.js`: formulario único de tarjeta de red (`mountNicForm`, `nicFormValue`, `previewChanges`) y diálogo «Nueva conexión» (`openNicDialog`). Cualquier sitio que configure una tarjeta debe usarlo.
@@ -44,7 +45,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - Al terminar cada cambio: `go vet` (Linux y Windows), `go test`, actualizar «Novedades» en `LEEME.txt` y subir `version`.
 
 ## Pendiente / ideas
-Comprobar la práctica contra un enunciado, servidor DHCP para redes internas, instantáneas, clonar sin MAC duplicadas, vista previa de la red nueva en el diálogo, importar/exportar OVA, modo examen, panel del profesor.
+Comprobar la práctica contra un enunciado, servidor DHCP para redes internas, clonar sin MAC duplicadas, vista previa de la red nueva en el diálogo, importar/exportar OVA, modo examen, panel del profesor.
 
 Pruebas de interfaz (Playwright + VBoxManage simulado) en `pruebas/` (`e2e.py`, `dlg.py`, `ronda1.py`, `ronda2.py`, `ronda3.py`, `suprimir.py`; `capturas.py` saca capturas de cada pantalla).
 

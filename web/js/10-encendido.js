@@ -33,6 +33,7 @@ function openVMMenu(vm, x, y){
   if (ssh>=0) items.push({sep:true}, {ic:"terminal", label:"Abrir SSH", dis:!live, tip:live?"":"Arranca la máquina primero", run:()=>openSSH(vm.uuid, ssh)});
   items.push({sep:true},
     {ic:"pencil", label:"Nombre y descripción…", dis:ro || !isOff(vm.state), tip:ro?"Solo lectura para tu usuario":!isOff(vm.state)?"Apaga la máquina para cambiarlo":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; infoEdit={uuid:vm.uuid, name:vm.name, description:vm.description||""}; renderGraph(); renderInspector(); setTimeout(()=>{ const i=$("#infName"); if (i) i.focus(); },50); }},
+    {ic:"save", label:"Tomar instantánea…", dis:ro || !(isOff(vm.state)||live||vm.state==="saved"), tip:ro?"Solo lectura para tu usuario":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); takeSnapshot(vm); }},
     {ic:"eye", label:"Ver detalles", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); }});
   const m = document.createElement("div"); m.id="ctxmenu"; m.className="ctxmenu"; m.setAttribute("role","menu");
   m.innerHTML = `<div class="cmh">${esc(vm.name)}<span style="color:${stColor(vm.state)}">${esc(stLabel(vm.state))}</span></div>` +
