@@ -397,3 +397,18 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .tk-arr{color:var(--mute)}
 .tk-row select{padding:4px 7px;border:1px solid var(--line2);border-radius:7px;background:#fff;font-size:13px;min-width:0}
 .tk-row select.miss{border-color:#FCA5A5;background:#FEF2F2}
+/* Examinar… y explorador propio */
+.pathrow{display:flex;gap:6px;align-items:stretch}
+.pathrow input{flex:1;min-width:0}
+.pathrow .btn{flex:none;min-height:0;font-weight:500}
+.fb-bar{display:flex;gap:6px;margin-bottom:8px}
+.fb-bar input{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line2);border-radius:8px;font-family:var(--mono);font-size:12.5px}
+.fb-main{display:grid;grid-template-columns:170px 1fr;gap:8px;height:340px}
+.fb-places,.fb-list{overflow:auto;border:1px solid #E2E8F0;border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:1px}
+.fb-places{background:#FBFBF9}
+.fb-places button,.fb-list button{display:flex;align-items:center;gap:8px;border:0;background:none;padding:6px 8px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px;text-align:left;color:var(--ink)}
+.fb-places button:hover,.fb-list button:hover{background:#F1F5F9}
+.fb-places button.on,.fb-list button.on{background:#E0E7FF}
+.fb-list button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-list button small{color:var(--mute);font-size:11.5px}
+.fb-list [data-fbdir] .i{color:#CA8A04}

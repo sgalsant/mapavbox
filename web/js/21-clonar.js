@@ -26,7 +26,7 @@ function openCloneDialog(vm){
           <label class="choice"><span style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="radio" name="clMode" value="full" ${st.mode==="full"?"checked":""}><b>Clon completo</b></span>
             <span>Copia independiente de todos los discos. Tarda varios minutos y ocupa tanto como la original.</span></label>
         </div>
-        <label>Carpeta donde se guarda<input type="text" id="clFolder" value="${esc(st.folder)}" placeholder="carpeta por defecto de VirtualBox"><span class="hint">Por defecto, la carpeta de máquinas de VirtualBox de tu usuario.</span></label>
+        <label>Carpeta donde se guarda<div class="pathrow"><input type="text" id="clFolder" value="${esc(st.folder)}" placeholder="carpeta por defecto de VirtualBox">${browseBtn("clFolder","folder","","Carpeta donde guardar el clon")}</div><span class="hint">Por defecto, la carpeta de máquinas de VirtualBox de tu usuario.</span></label>
         <label class="ck"><input type="checkbox" id="clMap" ${st.addMap?"checked":""} ${isAuto()?"disabled":""}> Añadir el clon a este mapa</label>
       </div>
       <div class="hint" style="margin:12px 0 4px">Se ejecutará:</div><div class="cmd" id="clPrev">…</div>

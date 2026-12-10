@@ -10,9 +10,9 @@ async function openImportDialog(){
       <div class="sub" style="margin-bottom:12px">Elige el archivo .ova que te han pasado. La máquina importada tendrá <b>MAC nuevas</b>.</div>
       <div class="ed nicdlg">
         <div><div class="hint" style="margin:0 0 4px">Encontrados en Descargas, Escritorio y Documentos:</div><div id="ovList" class="ovlist"><span class="sub">Buscando…</span></div></div>
-        <label>Archivo<input type="text" id="ovPath" placeholder="o escribe la ruta completa del .ova"></label>
+        <label>Archivo<div class="pathrow"><input type="text" id="ovPath" placeholder="o escribe la ruta completa del .ova">${browseBtn("ovPath","file","ova","Elegir la máquina (.ova) que quieres importar")}</div></label>
         <label>Nombre de la máquina<input type="text" id="ovName" maxlength="80"></label>
-        <label>Carpeta donde se guarda<input type="text" id="ovFolder" value="${esc(st.folder)}" placeholder="carpeta por defecto de VirtualBox"></label>
+        <label>Carpeta donde se guarda<div class="pathrow"><input type="text" id="ovFolder" value="${esc(st.folder)}" placeholder="carpeta por defecto de VirtualBox">${browseBtn("ovFolder","folder","","Carpeta donde guardar la máquina importada")}</div></label>
         <label class="ck"><input type="checkbox" id="ovMap" ${st.addMap?"checked":""} ${isAuto()?"disabled":""}> Añadirla a este mapa</label>
       </div>
       <div class="hint" style="margin:12px 0 4px">Se ejecutará:</div><div class="cmd" id="ovPrev">(elige un archivo)</div>

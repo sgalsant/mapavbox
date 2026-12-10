@@ -23,6 +23,14 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 3.5
+- Botón «Examinar…» en todos los campos donde se indica un archivo o una
+  carpeta: archivo .ova y carpeta de destino al importar, carpeta de
+  destino al clonar, ruta de VBoxManage y carpeta de búsqueda en Ajustes.
+  En Windows abre la ventana normal de Windows para elegir archivo o
+  carpeta; si no se pudiera abrir, MapaVBox muestra su propio explorador
+  (accesos a Escritorio, Descargas, Documentos y unidades).
+
 Novedades 3.4
 - Pestaña «Práctica»: nuevo apartado «Mis máquinas» para asociar cada
   máquina del enunciado con una del alumno aunque tenga otro nombre (un

@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **3.4** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **3.5** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -38,6 +38,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `22-practica.js`: enunciados (`tipo:"MapaVBox-enunciado"`, guardados en `map.task` dentro de mapas.json); `map.taskAlias` = {nombre del enunciado: uuid del alumno} (alias, ver `taskVM`); `taskChecks` da la lista ✔/✘/? que usan la pestaña «Práctica» y el informe.
 - `ova.go` + `23-importar.js`: importar OVA (`GET /api/ova` lista los .ova de las carpetas habituales o de `MAPAVBOX_OVA_DIRS`; `POST` con `info` usa `import --dry-run` para el nombre, `import` importa).
 - `vmdelete.go` + `24-eliminar.js`: `/api/vmreg` (unregister, delete = `unregistervm --delete`, register para deshacer).
+- `pick.go` (+`_windows`: GetOpenFileNameW / SHBrowseForFolderW en un hilo COM propio) + `25-examinar.js`: `pickPath()` y botones `browseBtn(id, kind, what, título)`; fuera de Windows usa el explorador propio (`/api/browse`).
 - `10-encendido.js`: `powerActions(vm)` es la única lista de acciones de encendido; la usan el panel y el menú contextual (`openVMMenu`, clic derecho en el mapa).
 - `13-ssh.js`: sección de reenvíos con editor (plantillas SSH/HTTP/HTTPS/RDP/FTP/DNS, puerto libre del PC, nombre de regla único, vista previa del comando).
 - `06-nicform.js`: formulario único de tarjeta de red (`mountNicForm`, `nicFormValue`, `previewChanges`) y diálogo «Nueva conexión» (`openNicDialog`). Cualquier sitio que configure una tarjeta debe usarlo.
@@ -54,4 +55,4 @@ vista previa de la red nueva en el diálogo, exportar OVA, modo examen, panel de
 
 Pruebas de interfaz (Playwright + VBoxManage simulado) en `pruebas/` (`e2e.py`, `dlg.py`, `ronda1.py`, `ronda2.py`, `ronda3.py`, `suprimir.py`; `capturas.py` saca capturas de cada pantalla).
 
-Sin probar aún en Windows real: reglas de reenvío con VirtualBox real, traer ventana al frente, DPAPI, Windows Terminal, búsqueda en el registro y unidades.
+Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de reenvío con VirtualBox real, traer ventana al frente, DPAPI, Windows Terminal, búsqueda en el registro y unidades.

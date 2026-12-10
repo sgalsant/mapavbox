@@ -17,7 +17,7 @@ async function settingsPanel(){
   else if (j.path) h += `<div class="note red"><b>La ruta configurada no funciona</b><br><span class="mono" style="font-size:11.5px;word-break:break-all">${esc(j.path)}</span><br>${esc(j.error)}</div>`;
   else h += `<div class="note red"><b>No se encuentra VBoxManage.</b> Es el programa de línea de órdenes que viene con VirtualBox; MapaVBox lo necesita para todo. Indica dónde está.</div>`;
   h += `<form class="ed" id="setForm" style="border:1px solid var(--line);border-radius:12px" onsubmit="return false">
-    <label>Ruta del archivo o de la carpeta de VirtualBox<input type="text" id="vbPath" value="${esc(setDraft ?? j.path ?? "")}" placeholder="${esc(example)}" autocomplete="off" spellcheck="false"></label>
+    <label>Ruta del archivo o de la carpeta de VirtualBox<div class="pathrow"><input type="text" id="vbPath" value="${esc(setDraft ?? j.path ?? "")}" placeholder="${esc(example)}" autocomplete="off" spellcheck="false">${browseBtn("vbPath","file","vboxmanage","Elegir "+j.exe)}</div></label>
     <div class="hint">Truco: en el Explorador, pulsa <kbd>Mayús</kbd> + clic derecho sobre <b>${esc(j.exe)}</b> → «Copiar como ruta» y pégala aquí. También vale la carpeta (p. ej. <span class="mono">D:\\VirtualBox</span>) y variables como <span class="mono">%ProgramFiles%</span>.</div>
     <div class="row"><button type="button" class="btn" id="vbTest">Probar</button><button type="button" class="btn pri" id="vbSave">Guardar y usar</button><span style="flex:1"></span><button type="button" class="btn sm" id="vbAuto" title="Olvidar la ruta guardada y buscar VirtualBox automáticamente">Detección automática</button></div>
     <div id="vbResult"></div>
@@ -27,7 +27,7 @@ async function settingsPanel(){
        : `<div class="sub">No he encontrado VBoxManage en las carpetas habituales${j.os==="windows"?" (Archivos de programa, registro de Windows, unidades C: a H:)":""}.</div>`);
   h += `<div class="sect">Buscar en el equipo</div>
     <div class="hint" style="margin-top:0">Busca el archivo <b>${esc(j.exe)}</b> por su nombre en los discos del PC${j.os==="windows"?" (C:, D:…)":""}, o solo en la carpeta que indiques. Puede tardar unos minutos.</div>
-    <div class="row" style="margin-top:8px"><input type="text" id="srFolder" placeholder="Opcional: carpeta, p. ej. ${j.os==="windows"?"D:\\":"/opt"}" style="flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line2);border-radius:8px" spellcheck="false"><button class="btn" id="srStart">${I("search")}Buscar</button></div>
+    <div class="row" style="margin-top:8px"><input type="text" id="srFolder" placeholder="Opcional: carpeta, p. ej. ${j.os==="windows"?"D:\\":"/opt"}" style="flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line2);border-radius:8px" spellcheck="false">${browseBtn("srFolder","folder","","Carpeta donde buscar VBoxManage")}<button class="btn" id="srStart">${I("search")}Buscar</button></div>
     <div id="srBox" style="margin-top:8px"></div>`;
   h += `<div class="hint" style="margin-top:12px">La ruta se guarda para tu usuario en <span class="mono" style="word-break:break-all">${esc(j.configFile)}</span>.</div>`;
   el.innerHTML = h;
