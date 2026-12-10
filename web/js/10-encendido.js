@@ -2,19 +2,55 @@
 "use strict";
 
 /* ---------- Encendido ---------- */
-function powerSection(vm){
-  const st=vm.state, u=vm.uuid;
+// Acciones de encendido posibles según el estado: [acción, icono, texto, clase, bloqueada].
+function powerActions(vm){
+  const st=vm.state;
   const noStart = (vm.disksBlocked||[]).length || (vm.disksMissing||[]).length || !canWrite(vm);
   const needW = {start:noStart, headless:noStart, savestate:!canWrite(vm), discard:!canWrite(vm)};
-  const B = (act, label, cls) => `<button class="btn ${cls||""}" data-power="${act}" data-uuid="${u}" ${needW[act]?'disabled title="Tu usuario no tiene permiso para esto"':""}>${label}</button>`;
-  let b="", hint="";
-  if (isOff(st)) { b = B("start",I("play")+"Iniciar","go") + B("headless",I("cpu")+"Sin ventana"); hint = "«Sin ventana» arranca la máquina en segundo plano: útil para servidores a los que entras por SSH."; }
-  else if (st==="saved") { b = B("start",I("play")+"Restaurar","go") + B("headless",I("cpu")+"Sin ventana") + B("discard",I("trash")+"Descartar estado","dan"); hint = "Está «congelada» en disco. Descartar el estado equivale a un apagado brusco, pero desbloquea la edición."; }
-  else if (st==="running") { b = B("focus",I("window")+"Mostrar ventana","pri") + B("acpi",I("power")+"Apagar") + B("pause",I("pause")+"Pausar") + B("savestate",I("save")+"Guardar estado") + B("reset",I("restart")+"Reiniciar") + B("poweroff",I("stop")+"Forzar apagado","dan"); hint = "«Apagar» avisa al sistema invitado para que se cierre ordenadamente (como pulsar el botón de encendido). «Forzar apagado» es como quitar el enchufe. Truco: doble clic en la máquina del mapa para ver su ventana."; }
-  else if (st==="paused") { b = B("focus",I("window")+"Mostrar ventana","pri") + B("resume",I("play")+"Reanudar","go") + B("savestate",I("save")+"Guardar estado") + B("poweroff",I("stop")+"Forzar apagado","dan"); }
-  else hint = "La máquina está cambiando de estado…";
+  const A = (act, icon, label, cls) => [act, icon, label, cls||"", !!needW[act]];
+  if (isOff(st)) return [A("start","play","Iniciar","go"), A("headless","cpu","Sin ventana")];
+  if (st==="saved") return [A("start","play","Restaurar","go"), A("headless","cpu","Sin ventana"), A("discard","trash","Descartar estado","dan")];
+  if (st==="running") return [A("focus","window","Mostrar ventana","pri"), A("acpi","power","Apagar"), A("pause","pause","Pausar"), A("savestate","save","Guardar estado"), A("reset","restart","Reiniciar"), A("poweroff","stop","Forzar apagado","dan")];
+  if (st==="paused") return [A("focus","window","Mostrar ventana","pri"), A("resume","play","Reanudar","go"), A("savestate","save","Guardar estado"), A("poweroff","stop","Forzar apagado","dan")];
+  return [];
+}
+function powerSection(vm){
+  const st=vm.state;
+  const b = powerActions(vm).map(([act,ic,label,cls,blk]) => `<button class="btn ${cls}" data-power="${act}" data-uuid="${vm.uuid}" ${blk?'disabled title="Tu usuario no tiene permiso para esto"':""}>${I(ic)}${label}</button>`).join("");
+  const hint = isOff(st) ? "«Sin ventana» arranca la máquina en segundo plano: útil para servidores a los que entras por SSH."
+    : st==="saved" ? "Está «congelada» en disco. Descartar el estado equivale a un apagado brusco, pero desbloquea la edición."
+    : st==="running" ? "«Apagar» pide al sistema que se cierre ordenadamente; «Forzar apagado» es como quitar el enchufe."
+    : st==="paused" ? "" : "La máquina está cambiando de estado…";
   return `<div class="sect">Encendido</div><div class="pw">${b}</div>${hint?`<div class="hint">${hint}</div>`:""}`;
 }
+
+/* ---------- Menú contextual (clic derecho en una máquina del mapa) ---------- */
+function closeCtxMenu(){ const m=$("#ctxmenu"); if (m) m.remove(); }
+function openVMMenu(vm, x, y){
+  closeCtxMenu();
+  const ssh = (vm.forwards||[]).findIndex(isSSHf), live = isLive(vm.state), ro = !canWrite(vm);
+  const items = powerActions(vm).map(([act,ic,label,cls,blk]) => ({ic, label, cls, dis:blk, tip:blk?"Tu usuario no tiene permiso para esto":"", run:()=> act==="focus" ? focusVM(vm.uuid) : doPower(vm.uuid, act)}));
+  if (ssh>=0) items.push({sep:true}, {ic:"terminal", label:"Abrir SSH", dis:!live, tip:live?"":"Arranca la máquina primero", run:()=>openSSH(vm.uuid, ssh)});
+  items.push({sep:true},
+    {ic:"pencil", label:"Nombre y descripción…", dis:ro || !isOff(vm.state), tip:ro?"Solo lectura para tu usuario":!isOff(vm.state)?"Apaga la máquina para cambiarlo":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; infoEdit={uuid:vm.uuid, name:vm.name, description:vm.description||""}; renderGraph(); renderInspector(); setTimeout(()=>{ const i=$("#infName"); if (i) i.focus(); },50); }},
+    {ic:"eye", label:"Ver detalles", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); }});
+  const m = document.createElement("div"); m.id="ctxmenu"; m.className="ctxmenu"; m.setAttribute("role","menu");
+  m.innerHTML = `<div class="cmh">${esc(vm.name)}<span style="color:${stColor(vm.state)}">${esc(stLabel(vm.state))}</span></div>` +
+    items.map((it,i)=> it.sep ? `<hr>` : `<button role="menuitem" data-i="${i}" class="${it.cls||""}" ${it.dis?"disabled":""} ${it.tip?`title="${esc(it.tip)}"`:""}>${I(it.ic)}${esc(it.label)}</button>`).join("");
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8)+"px"; m.style.top = Math.min(y, innerHeight - r.height - 8)+"px";
+  m.addEventListener("click", e=>{ const b=e.target.closest("button[data-i]"); if (!b || b.disabled) return; closeCtxMenu(); items[+b.dataset.i].run(); });
+  m.addEventListener("keydown", e=>{
+    const bs=[...m.querySelectorAll("button:not(:disabled)")], k=bs.indexOf(document.activeElement);
+    if (e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); bs[(k+(e.key==="ArrowDown"?1:-1)+bs.length)%bs.length].focus(); }
+    if (e.key==="Escape"){ e.stopPropagation(); closeCtxMenu(); }
+  });
+  const f = m.querySelector("button:not(:disabled)"); if (f) f.focus({preventScroll:true});
+}
+document.addEventListener("pointerdown", e=>{ if (!e.target.closest("#ctxmenu")) closeCtxMenu(); }, true);
+window.addEventListener("blur", closeCtxMenu);
+window.addEventListener("resize", closeCtxMenu);
 async function doPower(uuid, action, btn){
   const vm = data.vms.find(v=>v.uuid===uuid); if (!vm) return;
   const ask = {

@@ -92,13 +92,19 @@ function bounds(){
 function fitView(){
   if (!nodes.length){ const s=stageSize(); view={x:s.w/2,y:s.h/2,k:1}; applyView(); return; }
   const b=bounds(), s=stageSize(), px=60, pt=40, pb=120;
-  const k = Math.min(1.0, (s.w-px*2)/Math.max(1,b.x1-b.x0), (s.h-pt-pb)/Math.max(1,b.y1-b.y0));
+  const k = Math.min(1.2, (s.w-px*2)/Math.max(1,b.x1-b.x0), (s.h-pt-pb)/Math.max(1,b.y1-b.y0));
   view.k = Math.max(0.25,k);
   view.x = s.w/2 - (b.x0+b.x1)/2*view.k;
   view.y = pt + (s.h-pt-pb)/2 - (b.y0+b.y1)/2*view.k;
   applyView();
 }
-function applyView(){ const t=`translate(${view.x},${view.y}) scale(${view.k})`; $("#vp").setAttribute("transform",t); $("#tmp").setAttribute("transform",t); }
+function applyView(){ const t=`translate(${view.x},${view.y}) scale(${view.k})`; $("#vp").setAttribute("transform",t); $("#tmp").setAttribute("transform",t);
+  const p=$("#zPct"); if (p) p.textContent = Math.round(view.k*100)+"%"; }
+// Zoom con los botones o el teclado, centrado en el lienzo.
+function zoomBy(f){
+  const s=stageSize(), k2=Math.min(2.5,Math.max(0.2,view.k*f));
+  view.x = s.w/2-(s.w/2-view.x)*k2/view.k; view.y = s.h/2-(s.h/2-view.y)*k2/view.k; view.k=k2; applyView();
+}
 
 /* ---------- Dibujo SVG ---------- */
 const FONT = "Segoe UI, system-ui, Arial, sans-serif";
@@ -126,6 +132,7 @@ function svgContent(exp){
     const hl = selN && related.has("e:"+e.id);
     const dash = e.nic.cable ? "" : ' stroke-dasharray="7 6"';
     E += `<g data-edge="${e.id}"${dim("e:"+e.id)}><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
+         (selEdge===e.id ? `<path d="${path}" stroke="${col}" stroke-opacity=".22" stroke-width="12" fill="none" stroke-linecap="round"/>` : "")+
          `<path d="${path}" stroke="${col}" stroke-width="${hl?3.6:2.6}" fill="none" stroke-linecap="round"${dash}/></g>`;
     // etiqueta cerca de la VM
     let txt = "Adap. "+e.nic.slot; if (showIPs && e.nic.guestIP) txt += " · " + e.nic.guestIP;
@@ -138,7 +145,7 @@ function svgContent(exp){
     let best = at(0.28);
     for (const tt of [0.28,0.4,0.2,0.5,0.34,0.6,0.15,0.7]){ const q=at(tt); if (!hits(q.x,q.y)){ best=q; break; } }
     const lx=best.x, ly=best.y; placed.push({x:lx,y:ly,w});
-    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="#fff" stroke="${col}" stroke-width="1.3"/>`+
+    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id?2.4:1.3}"/>`+
          `<text x="${lx}" y="${ly+4}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="#0F172A">${esc(txt)}</text></g>`;
   }
   for (const n of nodes){

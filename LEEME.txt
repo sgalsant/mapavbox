@@ -23,6 +23,24 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 2.6
+- Quitar una conexión: pulsa el enlace (o su etiqueta «Adap. N») en el mapa
+  y pulsa Supr. MapaVBox pregunta si eliminar la tarjeta de red (máquina
+  apagada), quitar solo la conexión dejando la tarjeta «No conectada» (con
+  la misma MAC y modelo; también con la máquina encendida) o cancelar.
+  Se puede deshacer con Ctrl+Z.
+- Clic derecho en una máquina del mapa: menú con encender/apagar, mostrar
+  ventana, abrir SSH, nombre y descripción y ver detalles.
+- Botones de zoom sobre el mapa (+, −, porcentaje = encuadrar) y teclas
+  + y −.
+- El panel inferior (Revisión / Comandos) es más compacto y su altura se
+  ajusta arrastrando su borde superior (doble clic: altura normal). Se
+  recuerda la próxima vez.
+- Cabecera más limpia: las cifras de CPU y RAM ya no se parten en dos
+  líneas y los botones secundarios pasan a icono en pantallas medianas.
+- Reenvíos de puertos más legibles en el panel derecho; el nombre de la
+  máquina queda fijo arriba al desplazar el panel.
+
 Novedades 2.5
 - Editor de reenvío de puertos en el panel de cada máquina: plantillas
   (SSH, HTTP, HTTPS, RDP, FTP, DNS u otra), propone un puerto del PC libre y

@@ -290,3 +290,66 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-
 .toast.act{pointer-events:auto;display:flex;align-items:center;gap:14px}
 .toast .tbtn{border:1px solid #ffffff55;background:#ffffff18;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-weight:600;display:inline-flex;gap:6px;align-items:center}
 .toast .tbtn:hover{background:#ffffff30}
+
+/* ===== 3. Ronda visual 2.6 ===== */
+/* cabecera: nada se parte en dos líneas */
+.hostw,.hbtn{flex:none;white-space:nowrap}
+.hostw b{min-width:36px;text-align:right;display:inline-block}
+.hostw .m:last-child b{min-width:64px}
+header .sp{min-width:8px}
+/* barra lateral */
+.maplinks{gap:2px}
+.maplinks .del{margin-left:auto;color:#B91C1C}
+.maplinks .del:hover{background:#FEF2F2}
+.maplinks button{padding:2px 4px}
+@media (max-width:1700px){ .hbtn.opt .lbl{display:none} .hbtn.opt{padding:0;width:32px;justify-content:center} }
+.livepill{white-space:nowrap;flex:none}
+.sidefoot{line-height:1.35}
+/* lienzo: zoom en pantalla */
+.zoomctl{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;background:#fff;border:1px solid #E5E7EB;border-radius:12px;box-shadow:0 4px 14px rgba(15,23,42,.08);overflow:hidden}
+.zoomctl button{border:0;background:none;width:40px;height:32px;cursor:pointer;color:var(--ink2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.zoomctl button:hover{background:#F1F5F9;color:var(--ink)}
+.zoomctl #zPct{border-top:1px solid #F1F5F9;border-bottom:1px solid #F1F5F9;height:28px}
+.legend{font-size:11px;padding:7px 30px 7px 10px;gap:3px 14px}
+/* panel inferior: más compacto y con altura ajustable */
+.dock{position:relative;height:170px}
+.dock.min{height:38px!important}
+.dockgrip{position:absolute;left:0;right:0;top:-5px;height:10px;cursor:ns-resize;z-index:3}
+.dockgrip::after{content:"";position:absolute;left:50%;top:3px;width:44px;height:4px;margin-left:-22px;border-radius:3px;background:#CBD5E1;opacity:0;transition:opacity .15s}
+.dockgrip:hover::after,.dock.resizing .dockgrip::after{opacity:1}
+.dock.min .dockgrip{display:none}
+.dock.resizing{user-select:none}
+.rv{padding:6px 8px;gap:9px}
+.rv .tx{font-size:13px;line-height:1.45}
+.lvl{width:20px;height:20px;font-size:11.5px}
+.dockbody{padding:4px 10px}
+/* inspector */
+.insp>h3:first-child{position:sticky;top:0;z-index:4;background:#fff;margin:-8px -18px 0;padding:8px 18px 4px}
+ul.plain li.fwr{display:block;padding:9px 0}
+.fwh{display:flex;align-items:center;gap:6px}
+.fwh .sp{flex:1}
+.fwp{color:#9A3412;border-color:#FDBA74;font-size:10.5px;padding:0 7px}
+.fwa{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.fwa .mono{font-size:12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;padding:1px 6px}
+.fwa .arr{color:var(--mute)}
+.fwm{font-size:12px;color:var(--mute);margin-top:3px}
+.stepper .sub{white-space:nowrap}
+@media (max-height:800px){ .dock{height:140px} }
+/* menú contextual */
+.ctxmenu{position:fixed;z-index:20;min-width:210px;background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-shadow:0 14px 40px rgba(15,23,42,.18);padding:5px;animation:pop .12s ease-out}
+.ctxmenu .cmh{display:flex;justify-content:space-between;gap:12px;padding:6px 10px 7px;font-weight:700;font-size:13px;border-bottom:1px solid #F1F5F9;margin-bottom:4px}
+.ctxmenu .cmh span{font-weight:600;font-size:11.5px}
+.ctxmenu button{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13px;text-align:left;color:var(--ink)}
+.ctxmenu button:hover:not(:disabled),.ctxmenu button:focus-visible{background:#F1F5F9;outline:none}
+.ctxmenu button:disabled{opacity:.4;cursor:default}
+.ctxmenu button.dan{color:#B91C1C}
+.ctxmenu button.go .i{color:#15803D}
+.ctxmenu hr{border:0;border-top:1px solid #F1F5F9;margin:4px 2px}
+/* diálogo con varias respuestas */
+.choices{display:grid;gap:8px;margin-top:14px}
+.choice{display:grid;gap:3px;text-align:left;border:1px solid #D5DAE1;background:#fff;border-radius:10px;padding:10px 13px;cursor:pointer;font:inherit;color:var(--ink)}
+.choice span{font-size:12.5px;color:var(--mute);line-height:1.4}
+.choice:hover:not(:disabled){border-color:#94A3B8;background:#F8FAFC}
+.choice.dan b{color:#B91C1C}
+.choice.dan:hover:not(:disabled){border-color:#FCA5A5;background:#FEF2F2}
+.choice:disabled{opacity:.5;cursor:not-allowed}

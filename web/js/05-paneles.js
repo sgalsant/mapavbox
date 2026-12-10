@@ -48,6 +48,22 @@ function renderDock(){
   }
 }
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ dockTab=t.dataset.tab; $("#dock").classList.remove("min"); renderDock(); });
+// Altura del panel inferior: se arrastra el borde superior y se recuerda.
+(function(){
+  const dock=$("#dock"), grip=$("#dockGrip");
+  const setH = h => { const max = Math.max(120, $(".center").clientHeight*0.65); h = Math.round(Math.min(max, Math.max(90, h))); dock.style.height = h+"px"; return h; };
+  try{ const h=+localStorage.getItem("mv.dockH"); if (h) setH(h); }catch(e){}
+  grip.addEventListener("pointerdown", ev=>{
+    if (dock.classList.contains("min")) return;
+    ev.preventDefault(); grip.setPointerCapture(ev.pointerId); dock.classList.add("resizing");
+    const y0=ev.clientY, h0=dock.getBoundingClientRect().height;
+    const mv = e=>setH(h0-(e.clientY-y0));
+    const up = e=>{ grip.removeEventListener("pointermove",mv); grip.removeEventListener("pointerup",up); dock.classList.remove("resizing");
+      try{ localStorage.setItem("mv.dockH", parseInt(dock.style.height)); }catch(_){} applyView(); };
+    grip.addEventListener("pointermove",mv); grip.addEventListener("pointerup",up);
+  });
+  grip.addEventListener("dblclick", ()=>{ dock.style.height=""; try{ localStorage.removeItem("mv.dockH"); }catch(e){} });
+})();
 $("#dockMin").onclick = ()=>{ $("#dock").classList.toggle("min"); $("#dockMin").innerHTML = I($("#dock").classList.contains("min")?"up":"down"); };
 $("#copyAll").onclick = ()=>{ copy(logs.filter(l=>l.ok).map(l=>l.cmd).join("\n")); };
 $("#dockbody").addEventListener("click", async e=>{

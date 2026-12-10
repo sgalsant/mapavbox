@@ -32,7 +32,7 @@ cv.addEventListener("pointerup", ev=>{
   }
   if (d.kind==="node" && d.moved){ savePos(); return; }
   if (d.moved) return;
-  hwDraft=null; infoEdit=null; fwdDraft=null;
+  hwDraft=null; infoEdit=null; fwdDraft=null; selEdge = d.edge || null;
   if (d.kind==="node"){
     const now = Date.now();
     if (lastClick.id===d.id && now-lastClick.t < 450){ lastClick={id:null,t:0}; nodeDoubleClick(d.id); return; }
@@ -149,11 +149,37 @@ async function focusVM(uuid){
     else if (j.how==="opening") toast("Abriendo una ventana para la máquina…");
   }catch(e){ toast("Sin conexión con MapaVBox", true); }
 }
-cv.addEventListener("wheel", ev=>{
+cv.addEventListener("contextmenu", ev=>{
+  ev.preventDefault();
+  const g = ev.target.closest("[data-node]"); if (!g) { closeCtxMenu(); return; }
+  const n = nodeById.get(g.dataset.node); if (!n || n.kind!=="vm") { closeCtxMenu(); return; }
+  openVMMenu(n.vm, ev.clientX, ev.clientY);
+});
+cv.addEventListener("wheel", ev=>{ closeCtxMenu();
   ev.preventDefault(); const r=cv.getBoundingClientRect(), mx=ev.clientX-r.left, my=ev.clientY-r.top;
   const k2=Math.min(2.5,Math.max(0.2, view.k*Math.exp(-ev.deltaY*0.0015)));
   view.x = mx-(mx-view.x)*k2/view.k; view.y = my-(my-view.y)*k2/view.k; view.k=k2; applyView();
 },{passive:false});
 window.addEventListener("resize", ()=>applyView());
 document.addEventListener("keydown", e=>{ if (e.key==="Escape" && drag && (drag.kind==="connect"||drag.kind==="rewire")){ drag=null; wireEnd(); return; }
-  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); } });
+  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; selEdge=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); } });
+
+/* ---------- Quitar una conexión (enlace seleccionado + Supr) ---------- */
+async function deleteEdge(eid){
+  const e = edges.find(x=>x.id===eid);
+  if (!e || sel!==e.a){ selEdge=null; renderGraph(); return; }   // la selección ya no es esa conexión
+  const vm = e.vm, n = e.nic, off = isOff(vm.state), live = isLive(vm.state);
+  const where = (T[n.type]||{label:n.type}).label + (n.type==="nat" ? "" : " «"+(n.network||"?")+"»");
+  if (!canWrite(vm)){ toast(`«${vm.name}» es de solo lectura para tu usuario`, true); return; }
+  if (!off && !live){ toast("La máquina está cambiando de estado: espera un momento", true); return; }
+  const pick = await askChoice(`Adaptador ${n.slot} de «${vm.name}», conectado a ${where}.`, {
+    title:"¿Quitar esta conexión?",
+    choices:[
+      {id:"none", cls:"dan", label:"Eliminar la tarjeta de red", disabled:!off,
+       hint: off ? `La máquina se queda sin el adaptador ${n.slot}.` : "Apaga la máquina para poder eliminar la tarjeta."},
+      {id:"null", def:true, label:"Quitar solo la conexión",
+       hint:`La tarjeta se queda instalada pero «No conectada» (sin red), con la misma MAC y modelo.${live?" Se aplica en caliente.":""}`}]});
+  if (!pick) return;
+  const ok = await applyNic({uuid:vm.uuid, slot:n.slot, type:pick, network:"", nicType:"", cable:pick==="none"?false:n.cable, newMac:false});
+  if (ok){ selEdge=null; editing=null; sel="vm:"+vm.uuid; await loadVMs(); await loadDetails(); }
+}

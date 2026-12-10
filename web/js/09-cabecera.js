@@ -9,13 +9,19 @@ $("#bUndo").onclick = ()=>undoLast();
 document.addEventListener("keydown", e=>{
   if (e.target.closest("input,textarea,select,[contenteditable]") || document.querySelector(".modal")) return;
   if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==="z"){ e.preventDefault(); undoLast(); }
+  else if (e.key==="Delete" && selEdge){ e.preventDefault(); deleteEdge(selEdge); }
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase()==="f"){ e.preventDefault(); fitView(); }
+  else if (!e.ctrlKey && !e.metaKey && (e.key==="+"||e.key==="=")){ e.preventDefault(); zoomBy(1.2); }
+  else if (!e.ctrlKey && !e.metaKey && (e.key==="-"||e.key==="_")){ e.preventDefault(); zoomBy(1/1.2); }
 });
 $("#legend").addEventListener("click", e=>{ if (e.target.closest("#legToggle")){ legendOpen=!legendOpen; ls.set("mv.legend", legendOpen); renderLegend(); } });
 $("#bLayout").onclick = ()=>{ layout(true); fitView(); renderGraph(); };
 $("#bRefresh").onclick = async ()=>{ await loadVMs(); await loadDetails(false, true); toast("Actualizado"); };
 $("#bPng").onclick = exportPNG;
 $("#bReport").onclick = openReport;
+$("#zIn").onclick = ()=>zoomBy(1.25);
+$("#zOut").onclick = ()=>zoomBy(1/1.25);
+$("#zPct").onclick = ()=>fitView();
 function mapTitle(){ return isAuto() ? "Máquinas encendidas" : curMap().name; }
 
 // SVG independiente del mapa actual (para la imagen PNG y el informe).

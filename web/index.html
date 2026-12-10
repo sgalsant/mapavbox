@@ -18,10 +18,10 @@
   <button class="hbtn" id="userChip" title="Usuario de Windows con el que se ejecuta MapaVBox" style="display:none"></button>
   <span class="vver" id="vver"></span>
   <span class="hsep"></span>
-  <button class="hbtn on" id="bIPs" title="Mostrar las IP que informan las Guest Additions"><svg class="i"><use href="#i-ip"/></svg><span class="lbl">IPs</span></button>
-  <button class="hbtn" id="bFit" title="Encajar el mapa en la pantalla"><svg class="i"><use href="#i-fit"/></svg><span class="lbl">Ajustar</span></button>
-  <button class="hbtn" id="bLayout" title="Recolocar automáticamente"><svg class="i"><use href="#i-layout"/></svg><span class="lbl">Reordenar</span></button>
-  <button class="hbtn" id="bPng" title="Guardar el mapa como imagen PNG"><svg class="i"><use href="#i-image"/></svg><span class="lbl">Exportar</span></button>
+  <button class="hbtn opt on" id="bIPs" title="Mostrar las IP que informan las Guest Additions"><svg class="i"><use href="#i-ip"/></svg><span class="lbl">IPs</span></button>
+  <button class="hbtn opt" id="bFit" title="Encajar el mapa en la pantalla"><svg class="i"><use href="#i-fit"/></svg><span class="lbl">Ajustar</span></button>
+  <button class="hbtn opt" id="bLayout" title="Recolocar automáticamente"><svg class="i"><use href="#i-layout"/></svg><span class="lbl">Reordenar</span></button>
+  <button class="hbtn opt" id="bPng" title="Guardar el mapa como imagen PNG"><svg class="i"><use href="#i-image"/></svg><span class="lbl">Exportar</span></button>
   <button class="hbtn" id="bReport" title="Informe de la práctica para imprimir o guardar en PDF"><svg class="i"><use href="#i-doc"/></svg><span class="lbl">Informe</span></button>
   <button class="hbtn" id="bUndo" title="Deshacer el último cambio (Ctrl+Z)" disabled><svg class="i"><use href="#i-undo"/></svg><span class="lbl">Deshacer</span></button>
   <button class="hbtn" id="bRefresh" title="Volver a leer VirtualBox"><svg class="i"><use href="#i-refresh"/></svg><span class="lbl">Actualizar</span></button>
@@ -34,7 +34,7 @@
     <div class="mapbar">
       <h2>Mapa</h2>
       <div class="mapsel"><select id="mapSel" title="Elegir mapa"></select></div>
-      <div class="maplinks"><button id="mapNew" title="Crear un mapa nuevo"><svg class="i"><use href="#i-plus"/></svg>Nuevo</button><button id="mapRen" title="Renombrar este mapa"><svg class="i"><use href="#i-pencil"/></svg>Renombrar</button><button id="mapDel" title="Eliminar este mapa (no borra las máquinas)"><svg class="i"><use href="#i-trash"/></svg>Borrar</button></div>
+      <div class="maplinks"><button id="mapNew" title="Crear un mapa nuevo"><svg class="i"><use href="#i-plus"/></svg>Nuevo</button><button id="mapRen" title="Renombrar este mapa"><svg class="i"><use href="#i-pencil"/></svg>Renombrar</button><button id="mapDel" class="del" title="Borrar este mapa (no borra las máquinas)" aria-label="Borrar mapa"><svg class="i"><use href="#i-trash"/></svg></button></div>
     </div>
     <div class="sidehead">
       <h2>Máquinas en este mapa</h2>
@@ -49,9 +49,11 @@
       <svg id="cv"><defs id="cvdefs"><filter id="sh" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.10"/></filter><filter id="sh2" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#1D4ED8" flood-opacity="0.22"/></filter></defs><g id="vp"></g><g id="tmp" pointer-events="none"></g></svg>
       <div id="dragHint" style="display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#0F172AEE;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px;pointer-events:none;max-width:90%;text-align:center"></div>
       <div class="legend" id="legend"></div>
+      <div class="zoomctl" id="zoomctl"><button id="zIn" title="Acercar (+)"><svg class="i"><use href="#i-plus"/></svg></button><button id="zPct" title="Encuadrar el mapa (F)">100%</button><button id="zOut" title="Alejar (−)"><svg class="i"><use href="#i-minus"/></svg></button></div>
       <div class="empty" id="empty"></div>
     </div>
     <div class="dock" id="dock">
+      <div class="dockgrip" id="dockGrip" title="Arrastra para cambiar la altura del panel"></div>
       <div class="tabs">
         <button class="tab on" data-tab="review">Revisión<span class="cnt" id="cntR">0</span></button>
         <button class="tab" data-tab="log">Comandos VBoxManage<span class="cnt" id="cntL">0</span></button>

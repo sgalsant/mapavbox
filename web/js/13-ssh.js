@@ -34,11 +34,11 @@ function fwdSection(vm){
   if (!F.length) h += `<div class="hint" style="margin-top:0">No tiene reglas. Para entrar desde el PC a una máquina en NAT (por ejemplo por SSH) hay que reenviar un puerto del PC a uno de la máquina, como 2222 → 22.</div>`;
   h += `<ul class="plain">` + F.map((f,i)=>{
     const ssh = isSSHf(f), t = targets.find(x=>x.via===f.via && x.slot===f.slot);
-    return `<li style="align-items:flex-start"><span style="flex:1;min-width:0"><b>${esc(f.name)}</b> <span class="chip" style="color:#9A3412;border-color:#FDBA74;font-size:11px">${esc(f.proto.toUpperCase())}</span><br>
-      <span class="mono" style="font-size:12px">${esc(f.hostIP||"127.0.0.1")}:${f.hostPort} → ${esc(f.guestIP||"máquina")}:${f.guestPort}</span><br>
-      <span style="font-size:12px;color:var(--mute)">Adap. ${f.slot} · ${f.via==="nat"?"NAT":"Red NAT «"+esc(f.network)+"»"}</span></span>
+    return `<li class="fwr"><div class="fwh"><b>${esc(f.name)}</b><span class="chip fwp">${esc(f.proto.toUpperCase())}</span><span class="sp"></span>
       ${ssh?`<button class="btn sm ${live?"pri":""}" data-ssh="${vm.uuid}|${i}" ${live?"":'disabled title="Arranca la máquina primero"'}>${I("terminal")}Abrir SSH</button>`:""}
-      <button class="btn sm ico dan" data-fwddel="${vm.uuid}|${i}" title="Quitar esta regla" ${canEditFwd(vm,t)?"":"disabled"}>${I("trash")}</button></li>`;
+      <button class="btn sm ico dan" data-fwddel="${vm.uuid}|${i}" title="Quitar esta regla" ${canEditFwd(vm,t)?"":"disabled"}>${I("trash")}</button></div>
+      <div class="fwa"><span class="mono">${esc(f.hostIP||"127.0.0.1")}:${f.hostPort}</span><span class="arr">→</span><span class="mono">${esc(f.guestIP||"máquina")}:${f.guestPort}</span></div>
+      <div class="fwm">Adap. ${f.slot} · ${f.via==="nat"?"NAT":"Red NAT «"+esc(f.network)+"»"}</div></li>`;
   }).join("") + `</ul>`;
   if (fwdDraft && fwdDraft.uuid===vm.uuid) h += fwdForm(vm, targets);
   else if (targets.length) h += `<button class="btn sm" id="fwdAdd" ${targets.some(t=>canEditFwd(vm,t))?"":'disabled title="Solo lectura para tu usuario, o la máquina está cambiando de estado"'}>${I("plus")}Añadir regla</button>`;

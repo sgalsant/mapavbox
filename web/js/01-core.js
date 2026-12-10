@@ -57,6 +57,7 @@ let nodes = [], edges = [], nodeById = new Map();
 let pos = {};
 let view = {x:0, y:0, k:1};
 let sel = null;          // id de nodo seleccionado
+let selEdge = null;      // id de la conexión (enlace) seleccionada: «uuid:adaptador»
 let editing = null;      // {uuid, slot, isNew, prefill}
 let warnings = [];
 let logs = [];
@@ -147,6 +148,23 @@ function askConfirm(text, {title="¿Seguro?", ok="Aceptar", cancel="Cancelar", d
     if (!md){ resolve(false); return; }
     md.el.addEventListener("click", e=>{ if (e.target.closest("#dlgOk")){ answer=true; md.close(); } else if (e.target.closest("#dlgNo")) md.close(); });
     $("#dlgOk").focus({preventScroll:true});
+  });
+}
+
+// Pregunta con varias respuestas. choices: [{id, label, cls, hint, disabled}]. Resuelve el id elegido o null.
+function askChoice(text, {title="¿Qué quieres hacer?", choices=[], cancel="Cancelar"} = {}){
+  return new Promise(resolve=>{
+    let answer = null;
+    const md = openModal("dlgChoice", `<div class="body" style="max-width:480px">
+        <h3 style="margin:0 0 8px">${esc(title)}</h3><div style="white-space:pre-line;line-height:1.5;color:var(--ink2)">${esc(text)}</div>
+        <div class="choices">${choices.map(c=>`<button class="choice ${c.cls||""}" data-choice="${esc(c.id)}" ${c.disabled?"disabled":""}><b>${esc(c.label)}</b>${c.hint?`<span>${esc(c.hint)}</span>`:""}</button>`).join("")}</div>
+        <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="dlgNo">${esc(cancel)}</button></div></div>`,
+      'role="alertdialog" aria-modal="true" style="max-width:500px"', ()=>resolve(answer));
+    if (!md){ resolve(null); return; }
+    md.el.addEventListener("click", e=>{ const c=e.target.closest("[data-choice]"); if (c && !c.disabled){ answer=c.dataset.choice; md.close(); } else if (e.target.closest("#dlgNo")) md.close(); });
+    // el foco va a la opción marcada como predeterminada (la menos destructiva) o a «Cancelar»
+    const def = choices.find(c=>c.def && !c.disabled);
+    (def ? md.el.querySelector(`[data-choice="${def.id}"]`) : $("#dlgNo")).focus({preventScroll:true});
   });
 }
 
