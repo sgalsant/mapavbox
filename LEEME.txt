@@ -23,6 +23,14 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 3.4
+- Pestaña «Práctica»: nuevo apartado «Mis máquinas» para asociar cada
+  máquina del enunciado con una del alumno aunque tenga otro nombre (un
+  alias). Por defecto se asocian por nombre; si falta alguna, el apartado
+  se abre y la marca en rojo. La asociación se guarda en el mapa y la
+  máquina elegida se añade al mapa si no estaba. Las comprobaciones dicen
+  «Servidor DMZ» (tu «Servidor-Web»)…
+
 Novedades 3.3
 - Quitar o borrar máquinas (papelera del panel o clic derecho, con la
   máquina apagada): «Quitarla de VirtualBox» conserva sus archivos y se

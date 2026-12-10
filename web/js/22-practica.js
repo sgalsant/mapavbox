@@ -6,19 +6,30 @@ const TASK_KIND = "MapaVBox-enunciado";
 const curTask = () => (!isAuto() && mapsDoc && curMap() && curMap().task) || null;
 const needsNet = t => t==="intnet" || t==="natnetwork";
 
+// Máquina del alumno que corresponde a una del enunciado: la que asoció a mano (alias) o la del mismo nombre.
+const taskAliases = () => ((curMap()||{}).taskAlias) || {};
+function taskVM(m){
+  const u = taskAliases()[m.nombre];
+  if (u) return {vm: data.vms.find(v=>v.uuid===u), uuid:u, alias:true};
+  const n = String(m.nombre).toLowerCase();
+  return {vm: data.vms.find(v=>v.name===m.nombre) || data.vms.find(v=>v.name.toLowerCase()===n), alias:false};
+}
+const byNameAll = n => vmList.find(v=>v.name===n) || vmList.find(v=>v.name.toLowerCase()===String(n).toLowerCase());
+
 // Lista de comprobaciones: {ok: true|false|null(sin datos), text, hint, node}
 function taskChecks(task){
   const out = [];
-  const byName = n => data.vms.find(v=>v.name===n) || data.vms.find(v=>v.name.toLowerCase()===String(n).toLowerCase());
   for (const m of task.maquinas||[]){
-    const vm = byName(m.nombre);
+    const {vm, uuid, alias} = taskVM(m);
     if (!vm){
-      const ex = vmList.find(v=>v.name.toLowerCase()===String(m.nombre).toLowerCase());
-      out.push({ok:false, text:`Máquina «${m.nombre}»`, hint: ex ? "Existe, pero no está en este mapa: márcala en la lista de la izquierda." : "No existe en este PC: créala, clónala o impórtala con ese nombre."});
+      const ex = alias ? vmList.find(v=>v.uuid===uuid) : byNameAll(m.nombre);
+      out.push({ok:false, text:`Máquina «${m.nombre}»`, hint: alias
+        ? (ex ? `La asociaste a «${ex.name}», que no está en este mapa: márcala en la lista de la izquierda.` : "La máquina que asociaste ya no existe: elige otra en «Mis máquinas».")
+        : ex ? "Existe, pero no está en este mapa: márcala en la lista de la izquierda." : "No hay ninguna con ese nombre: si la tuya se llama distinto, asóciala en «Mis máquinas»; si no, créala, clónala o impórtala."});
       continue;
     }
-    const node = "vm:"+vm.uuid;
-    if (vm.name!==m.nombre) out.push({ok:false, text:`Nombre «${m.nombre}»`, hint:`Se llama «${vm.name}»: revisa mayúsculas.`, node});
+    const node = "vm:"+vm.uuid, who = vm.name===m.nombre ? `«${vm.name}»` : `«${m.nombre}» (tu «${vm.name}»)`;
+    if (!alias && vm.name!==m.nombre) out.push({ok:false, text:`Nombre «${m.nombre}»`, hint:`Se llama «${vm.name}»: revisa mayúsculas o asóciala en «Mis máquinas».`, node});
     const want = new Set();
     for (const a of m.adaptadores||[]){
       want.add(+a.n);
@@ -28,11 +39,11 @@ function taskChecks(task){
       let hint = "";
       if (!typeOK) hint = nic.type==="none" ? `No tiene el adaptador ${a.n}: añádelo.` : nic.type==="null" ? `El adaptador ${a.n} está sin conectar.` : `Ahora está en ${(T[nic.type]||{label:nic.type}).label}${needsNet(nic.type)?" «"+nic.network+"»":""}.`;
       else if (!netOK) hint = String(nic.network||"").toLowerCase().replace(/\s+/g,"")===String(a.red).toLowerCase().replace(/\s+/g,"") ? `Está en «${nic.network}»: para VirtualBox no es la misma red que «${a.red}» (mayúsculas o espacios).` : `Ahora está en «${nic.network}».`;
-      out.push({ok:typeOK&&netOK, text:`«${vm.name}» adaptador ${a.n} → ${label}`, hint, node});
-      if (typeOK && netOK && a.cable!==false && !nic.cable) out.push({ok:false, text:`«${vm.name}» adaptador ${a.n}: cable conectado`, hint:"Tiene el cable desconectado.", node});
+      out.push({ok:typeOK&&netOK, text:`${who} adaptador ${a.n} → ${label}`, hint, node});
+      if (typeOK && netOK && a.cable!==false && !nic.cable) out.push({ok:false, text:`${who} adaptador ${a.n}: cable conectado`, hint:"Tiene el cable desconectado.", node});
       if (a.ip){
         const [ip, pre] = String(a.ip).split("/");
-        const t = `«${vm.name}» adaptador ${a.n}: IP ${a.ip}`;
+        const t = `${who} adaptador ${a.n}: IP ${a.ip}`;
         if (!isLive(vm.state)) out.push({ok:null, text:t, hint:"Arranca la máquina para comprobar su IP.", node});
         else if (!nic.guestIP) out.push({ok:null, text:t, hint:"No veo su IP: ¿tiene las Guest Additions y la red configurada?", node});
         else {
@@ -42,14 +53,26 @@ function taskChecks(task){
       }
     }
     if (task.estricto) for (const n of vm.nics||[]) if (!want.has(n.slot) && n.type!=="none" && n.type!=="null")
-      out.push({ok:false, text:`«${vm.name}» sin adaptadores de más`, hint:`Sobra el adaptador ${n.slot} (${(T[n.type]||{label:n.type}).label}).`, node});
+      out.push({ok:false, text:`${who} sin adaptadores de más`, hint:`Sobra el adaptador ${n.slot} (${(T[n.type]||{label:n.type}).label}).`, node});
   }
   return out;
 }
 function maskBits(m){ const n = ipToN(m); if (n===null) return -1; let b=0; for (let i=31;i>=0;i--){ if (n>>>i & 1) b++; else break; } return b; }
 
+let tkMapOpen = null; // estado abierto/cerrado de «Mis máquinas» (null = automático)
+function aliasRows(task){
+  const al = taskAliases();
+  return (task.maquinas||[]).map(m=>{
+    const auto = byNameAll(m.nombre), r = taskVM(m), linked = r.alias ? vmList.find(v=>v.uuid===r.uuid) : auto;
+    return `<div class="tk-row"><span class="tk-n" title="Nombre en el enunciado">${esc(m.nombre)}</span><span class="tk-arr">→</span>
+      <select data-alias="${esc(m.nombre)}" class="${linked?"":"miss"}"><option value="">${auto?`${esc(auto.name)} (mismo nombre)`:"— sin asociar —"}</option>${vmList.filter(v=>!auto||v.uuid!==auto.uuid).map(v=>`<option value="${v.uuid}" ${al[m.nombre]===v.uuid?"selected":""}>${esc(v.name)}</option>`).join("")}</select></div>`;
+  }).join("");
+}
 function renderTaskTab(b){
   const task = curTask(), cnt = $("#cntT");
+  if (b.isConnected && b.contains(document.activeElement) && document.activeElement.matches("select[data-alias]")){ // no cerrar el desplegable
+    const C = taskChecks(task||{}), ok = C.filter(c=>c.ok===true).length; cnt.textContent = `${ok}/${C.length}`; return;
+  }
   if (isAuto()){ cnt.textContent="–"; cnt.className="cnt"; b.innerHTML = `<div class="tk-empty">Elige un mapa con nombre (no «Máquinas encendidas») para usar un enunciado de práctica.</div>`; return; }
   if (!task){
     cnt.textContent="–"; cnt.className="cnt";
@@ -62,6 +85,8 @@ function renderTaskTab(b){
   b.innerHTML = `<div class="tk-head"><div><b>${esc(task.titulo||"Práctica")}</b>${task.notas?`<div class="hint" style="margin:2px 0 0;white-space:pre-wrap">${esc(task.notas)}</div>`:""}</div><span class="sp"></span>
       <div class="tk-score ${ok===C.length?"done":""}"><span>${ok} de ${C.length}</span><i style="--p:${pct}%"></i></div>
       <button class="btn sm" id="tkLoad" title="Cargar otro enunciado">${I("folder")}</button><button class="btn sm ico" id="tkDel" title="Quitar el enunciado de este mapa">${I("x")}</button></div>` +
+    (()=>{ const L = task.maquinas||[], linked = L.filter(m=>taskVM(m).vm).length, open = tkMapOpen ?? (linked<L.length);
+      return `<details class="tk-map" ${open?"open":""}><summary>Mis máquinas <span class="cnt ${linked<L.length?"err":"ok"}">${linked}/${L.length}</span> <span class="hint" style="display:inline;margin:0">· si las tuyas se llaman distinto, elige cuál es cada una</span></summary><div class="tk-grid">${aliasRows(task)}</div></details>`; })() +
     (ok===C.length ? `<div class="tk-done">${I("check")}¡Todo correcto! La red coincide con el enunciado.</div>` : "") +
     C.map(c=>`<div class="rv tk" ${c.node?`data-go-node="${c.node}"`:""}><span class="lvl ${c.ok===true?"ok":c.ok===false?"error":"info"}">${c.ok===true?I("check"):c.ok===false?I("x"):"?"}</span><div class="tx">${esc(c.text)}${c.hint&&c.ok!==true?`<div class="hint" style="margin-top:1px">${esc(c.hint)}</div>`:""}</div></div>`).join("") +
     (unk ? `<div class="hint" style="padding:4px 8px">${unk} sin comprobar todavía (necesitan la máquina encendida).</div>` : "");
@@ -96,7 +121,7 @@ function openTaskMaker(){
     const blob = new Blob([JSON.stringify(task, null, 2)], {type:"application/json"});
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     a.download = "enunciado-" + task.titulo.replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g,"-") + ".json"; a.click();
-    curMap().task = task; persistMap(); md.close();
+    curMap().task = task; delete curMap().taskAlias; persistMap(); md.close();
     dockTab = "task"; $("#dock").classList.remove("min"); renderDock();
     toast("Enunciado guardado: reparte el archivo descargado a los alumnos");
   };
@@ -110,7 +135,7 @@ function loadTaskFile(){
     r.onload = ()=>{
       let t; try{ t = JSON.parse(r.result); }catch(e){ toast("No es un archivo de enunciado válido", true); return; }
       if (!t || t.tipo!==TASK_KIND || !Array.isArray(t.maquinas)){ toast("Ese archivo no es un enunciado de MapaVBox", true); return; }
-      curMap().task = t; persistMap();
+      curMap().task = t; delete curMap().taskAlias; tkMapOpen = null; persistMap();
       // añade al mapa las máquinas del enunciado que existen en este PC
       let added = 0;
       for (const m of t.maquinas){ const v = vmList.find(x=>x.name.toLowerCase()===String(m.nombre).toLowerCase()); if (v && !selected.has(v.uuid)){ selected.add(v.uuid); added++; } }
@@ -126,6 +151,16 @@ $("#dockbody").addEventListener("click", async e=>{
   const t = e.target.closest("button, [data-go-node]"); if (!t) return;
   if (t.id==="tkLoad") return loadTaskFile();
   if (t.id==="tkMake") return openTaskMaker();
-  if (t.id==="tkDel"){ if (await askConfirm("El mapa y las máquinas no cambian; solo deja de comprobarse.", {title:"¿Quitar el enunciado de este mapa?", ok:"Quitar"})){ delete curMap().task; persistMap(); renderDock(); } return; }
+  if (t.id==="tkDel"){ if (await askConfirm("El mapa y las máquinas no cambian; solo deja de comprobarse.", {title:"¿Quitar el enunciado de este mapa?", ok:"Quitar"})){ delete curMap().task; delete curMap().taskAlias; persistMap(); renderDock(); } return; }
   if (t.dataset.goNode && nodeById.has(t.dataset.goNode)){ sel = t.dataset.goNode; editing=null; renderGraph(); renderInspector(); }
 });
+// Asociar (alias) una máquina del enunciado con una del alumno
+$("#dockbody").addEventListener("change", e=>{
+  const sl = e.target.closest("select[data-alias]"); if (!sl || !curTask()) return;
+  const m = curMap(); m.taskAlias = m.taskAlias || {};
+  if (sl.value) m.taskAlias[sl.dataset.alias] = sl.value; else delete m.taskAlias[sl.dataset.alias];
+  sl.blur();
+  if (sl.value && !selected.has(sl.value)){ selected.add(sl.value); persistMap(); loadDetails(); toast("Máquina añadida al mapa"); }
+  else { persistMap(); renderDock(); }
+});
+$("#dockbody").addEventListener("toggle", e=>{ if (e.target.matches && e.target.matches("details.tk-map")) tkMapOpen = e.target.open; }, true);

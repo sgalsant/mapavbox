@@ -388,3 +388,12 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .searchrow{display:flex;gap:6px;align-items:stretch}
 .searchrow .search{flex:1;min-width:0}
 .searchrow .btn{min-height:0;flex:none}
+/* Práctica: asociar máquinas (alias) */
+.tk-map{margin:6px 4px 4px;border:1px solid #E2E8F0;border-radius:10px;padding:6px 10px;background:#FBFBF9}
+.tk-map summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2)}
+.tk-grid{display:grid;gap:5px;margin:8px 0 4px}
+.tk-row{display:grid;grid-template-columns:minmax(120px,1fr) auto minmax(150px,1.4fr);gap:8px;align-items:center;font-size:13px}
+.tk-n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-arr{color:var(--mute)}
+.tk-row select{padding:4px 7px;border:1px solid var(--line2);border-radius:7px;background:#fff;font-size:13px;min-width:0}
+.tk-row select.miss{border-color:#FCA5A5;background:#FEF2F2}
