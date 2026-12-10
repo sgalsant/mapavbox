@@ -7,26 +7,79 @@ $("#bIPs").onclick = ()=>{ showIPs=!showIPs; ls.set("mv.ips",showIPs); $("#bIPs"
 $("#bFit").onclick = fitView;
 $("#bUndo").onclick = ()=>undoLast();
 document.addEventListener("keydown", e=>{
-  if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==="z" && !e.target.closest("input,textarea,select") && !document.querySelector(".modal")){
-    e.preventDefault(); undoLast();
-  }
+  if (e.target.closest("input,textarea,select,[contenteditable]") || document.querySelector(".modal")) return;
+  if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==="z"){ e.preventDefault(); undoLast(); }
+  else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase()==="f"){ e.preventDefault(); fitView(); }
 });
 $("#legend").addEventListener("click", e=>{ if (e.target.closest("#legToggle")){ legendOpen=!legendOpen; ls.set("mv.legend", legendOpen); renderLegend(); } });
 $("#bLayout").onclick = ()=>{ layout(true); fitView(); renderGraph(); };
 $("#bRefresh").onclick = async ()=>{ await loadVMs(); await loadDetails(false, true); toast("Actualizado"); };
 $("#bPng").onclick = exportPNG;
-function exportPNG(){
-  if (!nodes.length){ toast("No hay nada que exportar", true); return; }
+$("#bReport").onclick = openReport;
+function mapTitle(){ return isAuto() ? "Máquinas encendidas" : curMap().name; }
+
+// SVG independiente del mapa actual (para la imagen PNG y el informe).
+function mapSVG(){
   const keep=sel; sel=null; const inner=svgContent(true); sel=keep;
   const b=bounds(), pad=50, W=b.x1-b.x0+pad*2, H=b.y1-b.y0+pad*2+30;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${b.x0-pad} ${b.y0-pad-30} ${W} ${H}">`+
     `<defs>${$("#cvdefs").innerHTML}</defs><rect x="${b.x0-pad}" y="${b.y0-pad-30}" width="${W}" height="${H}" fill="#ffffff"/>`+
-    `<text x="${b.x0-pad+20}" y="${b.y0-pad-4}" font-family="${FONT}" font-size="14" font-weight="700" fill="#0F172A">Mapa «${esc(isAuto()?"Máquinas encendidas":curMap().name)}» · ${new Date().toLocaleString("es-ES")}</text>${inner}</svg>`;
+    `<text x="${b.x0-pad+20}" y="${b.y0-pad-4}" font-family="${FONT}" font-size="14" font-weight="700" fill="#0F172A">Mapa «${esc(mapTitle())}» · ${new Date().toLocaleString("es-ES")}</text>${inner}</svg>`;
+  return {svg, W, H};
+}
+function exportPNG(){
+  if (!nodes.length){ toast("No hay nada que exportar", true); return; }
+  const {svg, W, H} = mapSVG();
   const img=new Image(), url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
   img.onload=()=>{ const c=document.createElement("canvas"), s=2; c.width=W*s; c.height=H*s; const g=c.getContext("2d"); g.scale(s,s); g.drawImage(img,0,0);
     URL.revokeObjectURL(url); c.toBlob(bl=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="topologia-virtualbox.png"; a.click(); toast("Imagen guardada"); }); };
   img.onerror=()=>toast("No se pudo generar la imagen", true);
   img.src=url;
+}
+
+// Informe imprimible de la práctica: mapa, máquinas, tarjetas, reenvíos y revisión.
+function reportHTML(){
+  const {svg} = mapSVG(), now = new Date().toLocaleString("es-ES");
+  const vb = ($("#vver").textContent||"").trim();
+  const td = v => `<td>${v==null||v===""?"—":esc(v)}</td>`;
+  const vms = data.vms.filter(v=>v.name).map(vm=>{
+    const nics = (vm.nics||[]).filter(n=>n.type!=="none");
+    const fw = vm.forwards||[];
+    return `<section class="vm"><h3>${esc(vm.name)} <small>${esc(stLabel(vm.state))} · ${esc(osShort(vm.osType))} · ${vm.cpus||"?"} vCPU · ${esc(fmtMem(vm.memory))}</small></h3>
+      ${vm.description?`<p class="desc">${esc(vm.description)}</p>`:""}
+      <table class="nic"><tr><th>Adap.</th><th>Conectado a</th><th>Red / adaptador</th><th>MAC</th><th>IP</th><th>Cable</th></tr>
+      ${nics.map(n=>`<tr>${td(n.slot)}${td((T[n.type]||{label:n.type}).label)}${td(n.type==="nat"?"(privada)":n.network)}${td(fmtMAC(n.mac))}${td(n.guestIP?(n.guestIP+(n.guestMask?" / "+n.guestMask:"")):"")}${td(n.cable?"Sí":"No")}</tr>`).join("") || `<tr><td colspan="6">Sin tarjetas de red</td></tr>`}</table>
+      ${fw.length?`<table class="fw"><tr><th>Reenvío</th><th>Protocolo</th><th>Puerto del PC</th><th>Puerto de la máquina</th><th>Adap.</th></tr>${fw.map(f=>`<tr>${td(f.name)}${td(f.proto.toUpperCase())}${td((f.hostIP||"127.0.0.1")+":"+f.hostPort)}${td((f.guestIP||"")+":"+f.guestPort)}${td(f.slot)}</tr>`).join("")}</table>`:""}
+    </section>`;
+  }).join("");
+  const nets = nodes.filter(n=>n.kind==="net" && n.type!=="nat").map(n=>`<li><b>${esc(T[n.type].label)} «${esc(n.name)}»</b>: ${edges.filter(e=>e.b===n.id).map(e=>esc(e.vm.name)+" (adap. "+e.nic.slot+(e.nic.guestIP?", "+esc(e.nic.guestIP):"")+")").join(", ")}</li>`).join("");
+  const warn = warnings.length ? `<ul class="warn">${warnings.map(w=>`<li class="${w.level}">${esc(w.text)}</li>`).join("")}</ul>` : `<p>No se han detectado problemas en la configuración de red.</p>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe de red · ${esc(mapTitle())}</title><style>
+    body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#0F172A;margin:28px auto;max-width:960px;padding:0 20px;font-size:13px}
+    h1{font-size:22px;margin:0} h2{font-size:15px;margin:26px 0 8px;border-bottom:2px solid #0F172A;padding-bottom:4px}
+    h3{font-size:14px;margin:18px 0 6px} h3 small{font-weight:400;color:#475569}
+    .meta{color:#475569;margin:4px 0 0} .map svg{max-width:100%;height:auto;border:1px solid #E2E8F0;border-radius:8px}
+    table{border-collapse:collapse;width:100%;margin:6px 0;table-layout:fixed} table.nic th:nth-child(1){width:7%} table.nic th:nth-child(2){width:16%} table.nic th:nth-child(3){width:25%} table.nic th:nth-child(4){width:22%} table.nic th:nth-child(5){width:22%} th,td{border:1px solid #CBD5E1;padding:4px 7px;text-align:left} th{background:#F1F5F9}
+    td:nth-child(4),td:nth-child(5){font-family:Consolas,monospace} .desc{white-space:pre-wrap;color:#334155;margin:0 0 6px}
+    .warn li{margin:3px 0} .warn .error{color:#B91C1C} .warn .warn{color:#92400E}
+    .notes{border:1px solid #CBD5E1;border-radius:6px;min-height:140px;padding:8px;white-space:pre-wrap} .notes:empty::before{content:"Escribe aquí tus observaciones antes de imprimir…";color:#94A3B8} @media print{.notes:empty::before{content:""}}
+    .bar{position:sticky;top:0;background:#fff;padding:8px 0;text-align:right} .bar button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid #0F172A;background:#0F172A;color:#fff;cursor:pointer}
+    section.vm{break-inside:avoid} @media print{.bar{display:none} body{margin:0}}
+  </style></head><body>
+  <div class="bar"><button onclick="print()">Imprimir / guardar como PDF</button></div>
+  <h1>Informe de red · ${esc(mapTitle())}</h1>
+  <p class="meta">${esc(now)}${me?` · Usuario: ${esc(me.name)}`:""}${vb?` · ${esc(vb)}`:""} · Generado con MapaVBox ${esc(VERSION)}</p>
+  <h2>Topología</h2><div class="map">${svg}</div>
+  ${nets?`<h2>Redes</h2><ul>${nets}</ul>`:""}
+  <h2>Máquinas</h2>${vms}
+  <h2>Revisión automática</h2>${warn}
+  <h2>Observaciones</h2><div class="notes" contenteditable="true"></div>
+  </body></html>`;
+}
+function openReport(){
+  if (!data.vms.some(v=>v.name)){ toast("Añade primero máquinas al mapa", true); return; }
+  const w = window.open(URL.createObjectURL(new Blob([reportHTML()], {type:"text/html"})), "_blank");
+  if (!w) toast("El navegador ha bloqueado la ventana: permite ventanas emergentes para 127.0.0.1", true);
 }
 
 /* ---------- Usuario ---------- */

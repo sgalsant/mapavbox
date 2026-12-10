@@ -22,7 +22,7 @@ function renderInspector(){
 }
 function helpPanel(){
   return `<h3>Cómo leer el mapa</h3><div class="sub">Cada caja blanca es una máquina virtual; cada píldora de color, una red. Las líneas son las tarjetas de red (Adaptador 1, 2…).</div>
-  <div class="note blue">Pulsa una máquina para ver y <b>editar sus tarjetas de red</b>, o pulsa una red para ver quién está conectado. Arrastra para mover; rueda del ratón para acercar. <b>Doble clic</b> en una máquina encendida para ver su ventana.</div>
+  <div class="note blue">Pulsa una máquina para ver y <b>editar sus tarjetas de red</b>, o pulsa una red para ver quién está conectado. Arrastra para mover; rueda del ratón para acercar. <b>Doble clic</b> en una máquina encendida para ver su ventana. Tecla <b>F</b>: encuadrar el mapa · <b>Ctrl+Z</b>: deshacer el último cambio.</div>
   <div class="note ic">${I("plug")}<div><b>Conectar arrastrando:</b> arrastra el <b>+</b> de una máquina apagada hasta una red (o hasta otra máquina para unirlas con una red interna nueva). Para cambiar de red un adaptador, arrastra su etiqueta «Adap. N» hasta otra red.</div></div>
   <div class="note ic">${I("life")}<div>Antes de cada cambio, MapaVBox guarda una <b>copia del archivo .vbox</b> de la máquina. Si algo sale mal, ábrela y pulsa «Restaurar» en «Copias de seguridad».</div></div>
   <div class="sect">Tipos de conexión de VirtualBox</div>

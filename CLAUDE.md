@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.4** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.5** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -23,12 +23,15 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `nic.go` tarjetas de red · `vmedit.go` nombre/descripción/CPU/RAM · `power.go` encendido y ventana al frente
 - `plan.go` `runPlan`/`runPlanBackup` (copia del .vbox antes de cada cambio; si no hay copia, no hay cambio)
 - `backup.go` copias y restauración (unregister → copiar → register, con vuelta atrás)
-- `forwards.go` reenvío de puertos · `ssh.go` (+`_windows`) SSH con DPAPI, Windows Terminal, SSH_ASKPASS
+- `forwards.go` reenvío de puertos: lectura y `/api/fwd` (añadir/quitar regla en NAT con `--natpfN`/`controlvm natpfN`, y en Red NAT con `natnetwork modify --port-forward-4`) · `ssh.go` (+`_windows`) SSH con DPAPI, Windows Terminal, SSH_ASKPASS
 - `maps.go` mapas (`appDir()` = %AppData%\MapaVBox) · `config.go` ruta de VBoxManage · `search.go` búsqueda en disco
 - `events.go` avisos en vivo (SSE; vigila mtime de VirtualBox.xml y .vbox) · `hoststats.go` CPU/RAM
 - `*_windows.go` / `*_other.go`: código específico de cada sistema
 - `web/index.html` (marcado + iconos SVG) · `web/app.css` · `web/js/01-core.js … 18-arranque.js` (scripts clásicos, en orden; comparten variables globales)
 - `01-core.js`: utilidades comunes (`api`/`apiSafe`, `openModal`, `askConfirm`, `askText`, `logCommands`, `debounce`). No usar `prompt()`/`confirm()` del navegador.
+- `05-paneles.js`: pila de **Deshacer** (`pushUndo(label, paso)`, `withUndoGroup`, `offerUndo`, `undoLast`; botón de cabecera y Ctrl+Z). Todo cambio nuevo debe apilar su paso inverso. `applyNic` ya lo hace (guarda tipo, red, modelo, cable y MAC).
+- `09-cabecera.js`: imagen PNG (`mapSVG`/`exportPNG`) e **Informe** imprimible (`reportHTML`/`openReport`). Atajos: F encuadra, Ctrl+Z deshace.
+- `13-ssh.js`: sección de reenvíos con editor (plantillas SSH/HTTP/HTTPS/RDP/FTP/DNS, puerto libre del PC, nombre de regla único, vista previa del comando).
 - `06-nicform.js`: formulario único de tarjeta de red (`mountNicForm`, `nicFormValue`, `previewChanges`) y diálogo «Nueva conexión» (`openNicDialog`). Cualquier sitio que configure una tarjeta debe usarlo.
 
 ## Convenciones
@@ -39,6 +42,8 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - Al terminar cada cambio: `go vet` (Linux y Windows), `go test`, actualizar «Novedades» en `LEEME.txt` y subir `version`.
 
 ## Pendiente / ideas
-Comprobar la práctica contra un enunciado, servidor DHCP para redes internas, editor de reenvío de puertos, instantáneas, clonar sin MAC duplicadas, informe de la práctica, deshacer, importar/exportar OVA, modo examen, panel del profesor.
+Comprobar la práctica contra un enunciado, servidor DHCP para redes internas, instantáneas, clonar sin MAC duplicadas, vista previa de la red nueva en el diálogo, importar/exportar OVA, modo examen, panel del profesor.
 
-Sin probar aún en Windows real: traer ventana al frente, DPAPI, Windows Terminal, búsqueda en el registro y unidades.
+Pruebas de interfaz (Playwright + VBoxManage simulado) en `pruebas/` (`e2e.py`, `dlg.py`, `ronda1.py`, `ronda2.py`).
+
+Sin probar aún en Windows real: reglas de reenvío con VirtualBox real, traer ventana al frente, DPAPI, Windows Terminal, búsqueda en el registro y unidades.
