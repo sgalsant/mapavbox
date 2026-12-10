@@ -84,6 +84,7 @@ func routes() *http.ServeMux {
 		"/api/snapshot":   handleSnapshot,
 		"/api/dhcp":       handleDHCP,
 		"/api/clone":      handleClone,
+		"/api/ova":        handleOVA,
 		// copias de seguridad
 		"/api/backups":     handleBackups,
 		"/api/restore":     handleRestore,

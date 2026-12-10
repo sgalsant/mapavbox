@@ -1,0 +1,30 @@
+import asyncio, json
+from playwright.async_api import async_playwright
+import os
+os.makedirs("/tmp/ovas/sub", exist_ok=True)
+for f in ("/tmp/ovas/Ubuntu_Server_24.ova", "/tmp/ovas/sub/Debian_DHCP.ova", "/tmp/ovas/notas.txt"): open(f, "a").close()
+def st(): return json.load(open("/tmp/fk/state.json"))
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
+        pg = await b.new_page(viewport={"width":1440,"height":900})
+        errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("http://127.0.0.1:47815/"); await pg.wait_for_timeout(2600)
+        await pg.click("#ovaBtn"); await pg.wait_for_timeout(1200)
+        print("lista:", await pg.eval_on_selector_all("[data-ova] b","l=>l.map(x=>x.textContent)"))
+        await pg.click("[data-ova] >> nth=0"); await pg.wait_for_timeout(1200)
+        print("nombre:", await pg.input_value("#ovName"))
+        print("preview:", await pg.inner_text("#ovPrev"))
+        await pg.screenshot(path="/home/claude/shots/15-ova.png")
+        await pg.fill("#ovPath", "/tmp/ovas/notas.txt"); await pg.wait_for_timeout(1000)
+        print("txt:", await pg.inner_text("#ovPrev"))
+        await pg.fill("#ovPath", "/tmp/ovas/sub/Debian_DHCP.ova"); await pg.wait_for_timeout(1500)
+        print("nombre2:", await pg.input_value("#ovName"))
+        await pg.fill("#ovName", "Router-Ubuntu"); await pg.wait_for_timeout(700)
+        print("repetido:", await pg.inner_text("#ovPrev"))
+        await pg.fill("#ovName", "Debian DHCP"); await pg.wait_for_timeout(700)
+        await pg.click("#ovYes"); await pg.wait_for_timeout(3000)
+        print("importada:", [v["name"] for v in st()["vms"]][-1], "| panel:", await pg.inner_text("#insp h3"))
+        print("errors", errs)
+        await b.close()
+asyncio.run(main())

@@ -23,6 +23,13 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 3.2
+- Importar máquinas desde un archivo .ova (botón «OVA» junto al buscador):
+  lista los .ova de Descargas, Escritorio y Documentos (o escribe la
+  ruta), propone el nombre que trae el archivo, comprueba que no se repita,
+  deja elegir la carpeta y añade la máquina al mapa. La máquina importada
+  recibe MAC nuevas. Las importaciones pueden tardar hasta 20 minutos.
+
 Novedades 3.1
 - Pestaña «Práctica» (panel inferior) para comprobar la red contra un
   enunciado:

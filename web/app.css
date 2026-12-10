@@ -379,3 +379,12 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .tk-score.done{color:#166534}
 .tk-done{display:flex;gap:8px;align-items:center;margin:8px 4px;padding:8px 10px;border-radius:10px;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;font-weight:600;font-size:13px}
 .rv.tk[data-go-node]{cursor:pointer}
+/* importar OVA */
+.ovlist{display:grid;gap:5px;max-height:170px;overflow:auto}
+.ovit{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid #D5DAE1;background:#fff;border-radius:9px;padding:7px 10px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink)}
+.ovit span{color:var(--mute);font-size:12px;white-space:nowrap}
+.ovit:hover{border-color:#94A3B8;background:#F8FAFC}
+.ovit.on{border-color:var(--ink);box-shadow:0 0 0 3px #0F172A14}
+.searchrow{display:flex;gap:6px;align-items:stretch}
+.searchrow .search{flex:1;min-width:0}
+.searchrow .btn{min-height:0;flex:none}

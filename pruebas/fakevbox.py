@@ -95,6 +95,21 @@ def main(a):
         return
     if a[:2] == ["list", "systemproperties"]:
         print("API version:                     7_0\nDefault machine folder:          /tmp/vms\nDefault hard disk format:        VDI"); return
+    if a[0] == "import":
+        p = a[1]
+        if not os.path.exists(p): print(f"VBoxManage: error: Appliance read failed: {p}", file=sys.stderr); sys.exit(1)
+        stem = os.path.splitext(os.path.basename(p))[0].replace("_", " ")
+        if "--dry-run" in a or "-n" in a:
+            print(f'Interpreting {p}...\nOK.\nVirtual system 0:\n 0: Suggested OS type: "Ubuntu_64"\n 1: Suggested VM name "{stem}"\n    (change with "--vsys 0 --vmname <name>")\n 2: Number of CPUs: 1\n 3: Guest memory: 1024 MB'); return
+        name = a[a.index("--vmname")+1]
+        if any(x["name"] == name for x in s["vms"] if x.get("registered", True)):
+            print(f"VBoxManage: error: Machine '{name}' already exists", file=sys.stderr); sys.exit(1)
+        k = len(s["vms"]) + 1; u = "%08d-0000-0000-0000-%012d" % (70000000 + k, k)
+        nics = {str(i): {"type": "none", "mac": "", "nictype": "82540EM", "cable": "on", "net": ""} for i in range(1, 9)}
+        nics["1"].update(type="nat", mac="080027%06X" % random.randint(0, 0xFFFFFF))
+        s["vms"].append({"name": name, "uuid": u, "state": "poweroff", "ostype": "Ubuntu (64-bit)", "nics": nics, "guest": {}, "cpus": 1, "memory": 1024, "vram": 16})
+        d = f"/tmp/vms/{u[:8]}"; os.makedirs(d, exist_ok=True); open(d + "/disk.vdi", "w").close()
+        save(s); print("0%...10%...100%\nSuccessfully imported the appliance."); return
     if a[0] == "clonevm":
         v = find(s, a[1]); name = a[a.index("--name")+1]
         if any(x["name"] == name for x in s["vms"] if x.get("registered", True)):

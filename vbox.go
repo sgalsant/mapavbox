@@ -28,10 +28,19 @@ func fileExists(p string) bool {
 
 func vbox(args ...string) (string, error) {
 	limit := 90 * time.Second
-	if len(args) > 0 && (args[0] == "snapshot" || args[0] == "clonevm") {
+	if len(args) > 0 && (args[0] == "snapshot" || args[0] == "clonevm" || args[0] == "import" && !contains(args, "--dry-run")) {
 		limit = 20 * time.Minute // copian discos o memoria: pueden tardar
 	}
 	return vboxT(limit, args...)
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 func vboxT(limit time.Duration, args ...string) (string, error) {
