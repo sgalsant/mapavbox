@@ -367,3 +367,15 @@ label.choice{cursor:pointer;font-weight:400}
 label.choice:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 3px #0F172A14}
 label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .cmd{word-break:normal;overflow-wrap:anywhere}
+/* pestaña Práctica */
+.cnt.ok{background:#DCFCE7;color:#166534}
+.lvl.ok{background:var(--ok)}
+.lvl .i{width:13px;height:13px}
+.tk-empty{padding:10px 6px;color:var(--ink2);font-size:13px;line-height:1.5}
+.tk-head{display:flex;align-items:center;gap:10px;padding:6px 6px 8px;border-bottom:1px solid #F1F5F9;font-size:13.5px}
+.tk-head .sp{flex:1}
+.tk-score{display:grid;gap:3px;font-size:12px;font-weight:600;color:var(--ink2);min-width:110px}
+.tk-score i{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,#16A34A var(--p),#E2E8F0 var(--p))}
+.tk-score.done{color:#166534}
+.tk-done{display:flex;gap:8px;align-items:center;margin:8px 4px;padding:8px 10px;border-radius:10px;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;font-weight:600;font-size:13px}
+.rv.tk[data-go-node]{cursor:pointer}

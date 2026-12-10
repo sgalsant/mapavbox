@@ -23,6 +23,18 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 3.1
+- Pestaña «Práctica» (panel inferior) para comprobar la red contra un
+  enunciado:
+  · Profesor: «Crear enunciado desde este mapa…» guarda a qué red va cada
+    adaptador (y, si quieres, las IP actuales, el cable y si sobran
+    adaptadores) y descarga un archivo enunciado-….json para repartir.
+  · Alumno: «Cargar enunciado…» lo asocia al mapa, añade las máquinas que
+    falten en el mapa y muestra cada comprobación con ✔ / ✘ y una pista
+    («está en «lan», no en «LAN»», «tiene el cable desconectado»…) y la
+    nota «N de M». Se actualiza sola al cambiar la red.
+  · El informe imprimible incluye la comprobación.
+
 Novedades 3.0
 - Clonar máquinas (botón «Clonar…» del panel o clic derecho), siempre con
   MAC nuevas para que el clon no choque con la original:

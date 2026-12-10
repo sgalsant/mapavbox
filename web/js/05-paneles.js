@@ -35,6 +35,8 @@ function renderDock(){
   const ne = warnings.filter(w=>w.level==="error").length, nw = warnings.filter(w=>w.level==="warn").length;
   const c=$("#cntR"); c.textContent = warnings.length; c.className = "cnt" + (ne?" err": nw?" warn":"");
   $("#cntL").textContent = logs.length;
+  // 22-practica.js se carga después: hasta entonces no hay pestaña «Práctica» que pintar
+  if (typeof renderTaskTab==="function" && dockTab!=="task") renderTaskTab(document.createElement("div")); // mantiene al día su contador
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on", t.dataset.tab===dockTab));
   $("#copyAll").style.display = dockTab==="log" && logs.length ? "" : "none";
   const b=$("#dockbody");
@@ -42,6 +44,8 @@ function renderDock(){
     b.innerHTML = warnings.length ? warnings.map((w,i)=>`<div class="rv" data-w="${i}"><span class="lvl ${w.level}">${w.level==="info"?"i":"!"}</span><div class="tx">${esc(w.text)}`+
       (w.fixes.length? `<div class="fix">${w.fixes.map((f,j)=>`<button class="btn sm" data-fix="${i}:${j}" ${f.off?"":"disabled title='Apaga la máquina primero o revisa los permisos'"}>${esc(f.label)}</button>`).join("")}</div>`:"")+
       `</div></div>`).join("") : `<div style="padding:10px 4px;color:var(--mute)">${selected.size? I("check")+" No veo problemas en la red de las máquinas seleccionadas.":"Selecciona máquinas para revisarlas."}</div>`;
+  } else if (dockTab==="task"){
+    if (typeof renderTaskTab==="function") renderTaskTab(b);
   } else {
     b.innerHTML = logs.length ? logs.slice().reverse().map(l=>`<div class="lg"><div class="meta"><span>${l.time}</span><span style="color:${l.ok?"var(--ok)":l.dry?"var(--mute)":"var(--err)"}">${l.ok?I("check")+" correcto":l.dry?"vista previa":I("x")+" error"}</span></div><div class="cmd">${esc(l.cmd)}</div>${!l.ok&&l.out?`<div class="out">${esc(l.out)}</div>`:""}</div>`).join("")
       : `<div style="padding:10px 4px;color:var(--mute)">Aquí aparecerán los comandos que MapaVBox ejecute. Sirven para aprender a hacer lo mismo desde la terminal.</div>`;

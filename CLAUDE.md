@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **3.0** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **3.1** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -35,6 +35,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `snapshots.go` + `19-instantaneas.js`: instantáneas (`/api/snapshot`, acciones take/restore/delete; el árbol sale de `showvminfo` con `parseSnapshots`). `vbox()` da 20 min a `snapshot`/`clonevm`.
 - `dhcp.go` + `20-dhcp.js`: DHCP de redes internas (`/api/dhcp` set/remove, `validDHCP`; la lista llega en `host.dhcp` desde `list dhcpservers`).
 - `clone.go` + `21-clonar.js`: clonar (`/api/clone`, modos full/linked; el enlazado toma «Base para clones» si no hay instantánea actual). `host.vmFolder` = carpeta por defecto de VirtualBox.
+- `22-practica.js`: enunciados (`tipo:"MapaVBox-enunciado"`, guardados en `map.task` dentro de mapas.json); `taskChecks` da la lista ✔/✘/? que usan la pestaña «Práctica» y el informe.
 - `10-encendido.js`: `powerActions(vm)` es la única lista de acciones de encendido; la usan el panel y el menú contextual (`openVMMenu`, clic derecho en el mapa).
 - `13-ssh.js`: sección de reenvíos con editor (plantillas SSH/HTTP/HTTPS/RDP/FTP/DNS, puerto libre del PC, nombre de regla único, vista previa del comando).
 - `06-nicform.js`: formulario único de tarjeta de red (`mountNicForm`, `nicFormValue`, `previewChanges`) y diálogo «Nueva conexión» (`openNicDialog`). Cualquier sitio que configure una tarjeta debe usarlo.
@@ -47,7 +48,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - Al terminar cada cambio: `go vet` (Linux y Windows), `go test`, actualizar «Novedades» en `LEEME.txt` y subir `version`.
 
 ## Pendiente / ideas
-Comprobar la práctica contra un enunciado, vista previa de la red nueva en el diálogo, importar/exportar OVA, modo examen, panel del profesor.
+vista previa de la red nueva en el diálogo, importar/exportar OVA, modo examen, panel del profesor.
 
 Pruebas de interfaz (Playwright + VBoxManage simulado) en `pruebas/` (`e2e.py`, `dlg.py`, `ronda1.py`, `ronda2.py`, `ronda3.py`, `suprimir.py`; `capturas.py` saca capturas de cada pantalla).
 

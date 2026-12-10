@@ -68,6 +68,7 @@ function reportHTML(){
     table{border-collapse:collapse;width:100%;margin:6px 0;table-layout:fixed} table.nic th:nth-child(1){width:7%} table.nic th:nth-child(2){width:16%} table.nic th:nth-child(3){width:25%} table.nic th:nth-child(4){width:22%} table.nic th:nth-child(5){width:22%} th,td{border:1px solid #CBD5E1;padding:4px 7px;text-align:left} th{background:#F1F5F9}
     td:nth-child(4),td:nth-child(5){font-family:Consolas,monospace} .desc{white-space:pre-wrap;color:#334155;margin:0 0 6px}
     .warn li{margin:3px 0} .warn .error{color:#B91C1C} .warn .warn{color:#92400E}
+    ul.chk{list-style:none;padding:0} ul.chk li{margin:3px 0} ul.chk .ok{color:#166534} ul.chk .bad{color:#B91C1C} ul.chk .unk{color:#64748B} ul.chk span{color:#475569}
     .notes{border:1px solid #CBD5E1;border-radius:6px;min-height:140px;padding:8px;white-space:pre-wrap} .notes:empty::before{content:"Escribe aquí tus observaciones antes de imprimir…";color:#94A3B8} @media print{.notes:empty::before{content:""}}
     .bar{position:sticky;top:0;background:#fff;padding:8px 0;text-align:right} .bar button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid #0F172A;background:#0F172A;color:#fff;cursor:pointer}
     section.vm{break-inside:avoid} @media print{.bar{display:none} body{margin:0}}
@@ -78,6 +79,8 @@ function reportHTML(){
   <h2>Topología</h2><div class="map">${svg}</div>
   ${nets?`<h2>Redes</h2><ul>${nets}</ul>`:""}
   <h2>Máquinas</h2>${vms}
+  ${(()=>{ const t=curTask(); if (!t) return ""; const C=taskChecks(t), ok=C.filter(c=>c.ok===true).length;
+    return `<h2>Comprobación de la práctica · ${esc(t.titulo||"")} · ${ok} de ${C.length}</h2><ul class="chk">${C.map(c=>`<li class="${c.ok===true?"ok":c.ok===false?"bad":"unk"}">${c.ok===true?"✔":c.ok===false?"✘":"?"} ${esc(c.text)}${c.hint&&c.ok!==true?` — <span>${esc(c.hint)}</span>`:""}</li>`).join("")}</ul>`; })()}
   <h2>Revisión automática</h2>${warn}
   <h2>Observaciones</h2><div class="notes" contenteditable="true"></div>
   </body></html>`;
