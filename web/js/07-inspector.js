@@ -82,81 +82,33 @@ function knownIntnets(){
   if (!s.size) s.add("intnet"); return [...s].sort();
 }
 function editForm(vm, n, isNew){
-  const live=isLive(vm.state), pf=editing.prefill||{};
-  const type = editing.type || pf.type || (isNew? "intnet" : n.type);
-  let net = editing.network ?? pf.network ?? (type===n.type? n.network : "");
-  const opts = optionsFor(type);
-  if ((type==="bridged"||type==="hostonly"||type==="natnetwork") && !opts.some(o=>o[0]===net)){ if (!net || type!=="natnetwork") net = opts[0]?.[0] || net; }
-  if (type==="intnet" && !net) net = knownIntnets()[0];
-  editing.type=type; editing.network=net;
-  const model = editing.nicType ?? (isNew? "82540EM" : n.nicType);
-  const cable = editing.cable ?? (isNew? true : n.cable);
-  let h = `<form class="ed" id="edForm"><label>Conectado a<select id="fType">${EDIT_TYPES.map(t=>`<option value="${t}" ${t===type?"selected":""}>${T[t].label}</option>`).join("")}</select><span class="hint">${esc(T[type].desc)}</span></label>`;
-  if (type==="intnet") h += `<label>Nombre de la red interna<input type="text" id="fNet" list="dlInt" value="${esc(net)}" autocomplete="off"><datalist id="dlInt">${knownIntnets().map(x=>`<option value="${esc(x)}">`).join("")}</datalist><span class="hint">Las máquinas se ven solo si el nombre es idéntico. Redes ya usadas: ${knownIntnets().map(x=>"«"+esc(x)+"»").join(", ")}</span></label>`;
-  if (type==="bridged"||type==="hostonly"||type==="natnetwork"){
-    h += `<label>${type==="bridged"?"Tarjeta física del PC":type==="hostonly"?"Adaptador solo-anfitrión":"Red NAT"}<select id="fNet">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===net?"selected":""}>${esc(o[1])}</option>`).join("")}`+
-      (net && !opts.some(o=>o[0]===net) ? `<option value="${esc(net)}" selected>${esc(net)} (no existe)</option>`:"")+
-      (type==="natnetwork"?`<option value="__new">＋ Crear una Red NAT nueva…</option>`:"")+`</select>`+
-      (!opts.length? `<span class="hint" style="color:var(--err)">No hay ninguna en este PC${type==="natnetwork"?": crea una abajo.":type==="hostonly"?". Crear adaptadores solo-anfitrión requiere permisos de administrador: pídeselo al profesor.":"."}</span>`:"")+`</label>`;
-    if (type==="natnetwork") h += `<div id="newNat" style="display:${editing.newNat||!opts.length?"grid":"none"};gap:6px;border:1px dashed var(--line2);border-radius:8px;padding:8px">
-      <label>Nombre<input type="text" id="nnName" value="${esc(editing.nnName||"RedNAT"+((data.host.natnets||[]).length+1))}"></label>
-      <label>Red (CIDR)<input type="text" id="nnCidr" value="${esc(editing.nnCidr||"10.0."+(10+(data.host.natnets||[]).length*10)+".0/24")}"></label>
-      <label class="ck"><input type="checkbox" id="nnDhcp" checked> Con servidor DHCP</label>
-      <button type="button" class="btn sm" id="nnCreate">Crear Red NAT</button></div>`;
-  }
-  if (type!=="null"){
-    h += `<label>Modelo de tarjeta<select id="fModel" ${live?"disabled":""}>${NIC_MODELS.map(m=>`<option value="${m[0]}" ${m[0]===model?"selected":""}>${m[1]}</option>`).join("")}</select></label>`;
-  }
-  h += `<label class="ck"><input type="checkbox" id="fCable" ${cable?"checked":""}> Cable conectado</label>`;
-  if (!isNew) h += `<label class="ck"><input type="checkbox" id="fMac" ${editing.newMac?"checked":""} ${live?"disabled":""}> Generar una MAC nueva <span class="mono" style="color:var(--mute)">(ahora ${fmtMAC(n.mac)})</span></label>`;
+  let h = `<form class="ed" id="edForm"><div data-f="fields" id="edFields" style="display:grid;gap:10px"></div>`;
   if (isNew && n.slot>4) h += `<div class="hint" style="color:var(--warn)">Será el adaptador ${n.slot}: funciona, pero la ventana de Configuración de VirtualBox solo muestra los adaptadores 1 a 4.</div>`;
   h += `<div><div class="hint" style="margin-bottom:4px">Se ejecutará:</div><div class="cmd" id="preview">…</div></div>`;
   h += `<div class="row"><button type="submit" class="btn pri">${isNew?"Añadir tarjeta":"Aplicar"}</button><button type="button" class="btn" id="fCancel">Cancelar</button>`+
        (!isNew && isOff(vm.state) ? `<span style="flex:1"></span><button type="button" class="btn dan" id="fRemove">Quitar tarjeta</button>`:"")+`</div></form>`;
   return h;
 }
+function editingVM(){ return data.vms.find(v=>v.uuid===editing.uuid); }
 function currentChange(dry){
-  const vm = data.vms.find(v=>v.uuid===editing.uuid);
-  return {uuid:vm.uuid, slot:editing.slot, type:editing.type, network:editing.network||"", nicType: $("#fModel")? $("#fModel").value : "",
-          cable: $("#fCable").checked, newMac: $("#fMac")? $("#fMac").checked : false, dryRun:!!dry};
+  return {uuid:editing.uuid, slot:editing.slot, ...nicFormValue($("#edFields"), editing.st), dryRun:!!dry};
 }
-const schedulePreview = debounce(()=>preview(), 180);
-async function preview(){
-  const p=$("#preview"); if (!p) return;
-  if (editing.network==="__new"){ p.textContent="(crea primero la Red NAT)"; return; }
-  try{ const j=await api("/api/nic", currentChange(true));
-    if (!$("#preview")) return;
-    p.textContent = j.ok ? (j.commands.length? j.commands.map(c=>c.cmd).join("\n") : "(nada que cambiar)") : "⚠ "+j.error;
-    p.style.color = j.ok ? "" : "#FCA5A5";
-  }catch(e){ p.textContent="—"; }
-}
+const schedulePreview = debounce(()=>{ if ($("#preview")) previewChanges($("#preview"), [currentChange(true)]); }, 180);
 function wireForm(){
   const f=$("#edForm"); if (!f) return;
-  const keep = ()=>{ editing.nicType=$("#fModel")?.value ?? editing.nicType; editing.cable=$("#fCable").checked; editing.newMac=$("#fMac")?.checked; };
-  $("#fType").onchange = e=>{ keep(); editing.type=e.target.value; editing.network=undefined; editing.prefill=null; editing.newNat=false; renderInspector(); };
-  const fn=$("#fNet");
-  if (fn){ const h = e=>{ if (e.target.value==="__new"){ editing.newNat=true; $("#newNat").style.display="grid"; editing.network="__new"; } else { editing.network=e.target.value; } schedulePreview(); };
-    fn.oninput=h; fn.onchange=h; }
-  ["#fModel","#fCable","#fMac"].forEach(s=>{ const x=$(s); if (x) x.onchange=()=>{ keep(); schedulePreview(); }; });
+  const vm = editingVM(), cur = vm.nics.find(x=>x.slot===editing.slot);
+  // el estado del formulario se conserva entre redibujados del panel
+  if (!editing.st) editing.st = nicState(editing.isNew ? null : cur, editing.prefill);
+  mountNicForm($("#edFields"), editing.st, {isNew:editing.isNew, live:isLive(vm.state), cur, onChange:schedulePreview});
   $("#fCancel").onclick = ()=>{ editing=null; renderInspector(); };
   const rm=$("#fRemove");
   if (rm) rm.onclick = async ()=>{
-    if (!confirm(`¿Quitar el adaptador ${editing.slot}? La máquina perderá esa tarjeta de red.`)) return;
-    const vm=data.vms.find(v=>v.uuid===editing.uuid);
+    if (!await askConfirm(`La máquina «${vm.name}» perderá el adaptador ${editing.slot}. Antes se guardará una copia de seguridad.`, {title:`¿Quitar el adaptador ${editing.slot}?`, ok:"Quitar tarjeta", danger:true})) return;
     if (await applyNic({uuid:vm.uuid, slot:editing.slot, type:"none", network:"", nicType:"", cable:false, newMac:false})){ editing=null; await loadDetails(); }
-  };
-  const nc=$("#nnCreate");
-  if (nc) nc.onclick = async ()=>{
-    editing.nnName=$("#nnName").value; editing.nnCidr=$("#nnCidr").value; keep();
-    const j = await api("/api/natnetwork", {name:$("#nnName").value, cidr:$("#nnCidr").value, dhcp:$("#nnDhcp").checked});
-    logCommands(j);
-    if (!j.ok){ toast(j.error, true); return; }
-    toast("Red NAT creada"); editing.network=$("#nnName").value.trim(); editing.newNat=false;
-    await loadDetails(); renderInspector();
   };
   f.onsubmit = async e=>{
     e.preventDefault();
-    if (editing.network==="__new"){ toast("Crea primero la Red NAT o elige una existente", true); return; }
+    if (editing.st.network==="__new"){ toast("Crea primero la Red NAT o elige una existente", true); return; }
     const btn=f.querySelector("button[type=submit]"); btn.disabled=true;
     const ok = await applyNic(currentChange(false));
     btn.disabled=false;

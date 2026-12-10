@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.3** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **2.4** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -14,7 +14,7 @@ go vet ./... && GOOS=windows go vet ./...
 go test ./...                                   # intérpretes de VBoxManage, texto, rutas, SSH…
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o MapaVBox.exe .
 ```
-Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pruebas/e2e.py` con `pruebas/fakevbox.py`. Compara su salida antes y después de cada cambio grande.
+Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pruebas/e2e.py` y `pruebas/extra_checks.py` con `pruebas/fakevbox.py`. Compara su salida antes y después de cada cambio grande.
 
 ## Estructura
 - `main.go` arranque · `server.go` rutas (`routes()`), token, `readJSON`, `vmID`, `guard`
@@ -27,7 +27,9 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `maps.go` mapas (`appDir()` = %AppData%\MapaVBox) · `config.go` ruta de VBoxManage · `search.go` búsqueda en disco
 - `events.go` avisos en vivo (SSE; vigila mtime de VirtualBox.xml y .vbox) · `hoststats.go` CPU/RAM
 - `*_windows.go` / `*_other.go`: código específico de cada sistema
-- `web/index.html` (marcado + iconos SVG) · `web/app.css` · `web/js/01-core.js … 17-arranque.js` (scripts clásicos, en orden; comparten variables globales)
+- `web/index.html` (marcado + iconos SVG) · `web/app.css` · `web/js/01-core.js … 18-arranque.js` (scripts clásicos, en orden; comparten variables globales)
+- `01-core.js`: utilidades comunes (`api`/`apiSafe`, `openModal`, `askConfirm`, `askText`, `logCommands`, `debounce`). No usar `prompt()`/`confirm()` del navegador.
+- `06-nicform.js`: formulario único de tarjeta de red (`mountNicForm`, `nicFormValue`, `previewChanges`) y diálogo «Nueva conexión» (`openNicDialog`). Cualquier sitio que configure una tarjeta debe usarlo.
 
 ## Convenciones
 - Interfaz y mensajes **en castellano**, pensados para alumnos. Mostrar siempre el comando VBoxManage equivalente (dryRun → vista previa).

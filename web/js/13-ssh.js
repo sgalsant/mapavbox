@@ -43,7 +43,7 @@ async function openSSH(uuid, idx){
   $("#sshForm").onsubmit = async e=>{
     e.preventDefault();
     const user=$("#sshUser").value.trim(); if (!user){ toast("Escribe el usuario", true); return; }
-    if (!$("#sshPass").value && !info.hasPassword && !confirm("No has escrito la contraseña: la tendrás que escribir en la ventana de SSH. ¿Continuar?")) return;
+    if (!$("#sshPass").value && !info.hasPassword && !await askConfirm("La tendrás que escribir en la ventana de SSH cuando te la pida.", {title:"No has escrito la contraseña", ok:"Continuar"})) return;
     $("#sshGo").disabled = true;
     const j = await apiSafe("/api/ssh", {uuid, host, port:f.hostPort, guestPort:f.guestPort, user, password:$("#sshPass").value, remember:$("#sshRem").checked});
     if (!j.ok){ toast(j.error, true); $("#sshGo").disabled=false; return; }

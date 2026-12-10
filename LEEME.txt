@@ -1,4 +1,4 @@
-MapaVBox 2.3 — Mapa de red de VirtualBox
+MapaVBox 2.4 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,23 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 2.4
+- Al soltar el «+» de una máquina en un hueco libre se abre el diálogo
+  «Nueva conexión»: tipo de red, nombre, modelo, cable y el comando que se
+  ejecutará. La red nueva aparece donde se soltó.
+- Al soltarlo sobre otra máquina se abre el mismo diálogo para unirlas
+  (red interna, Red NAT, solo-anfitrión o puente).
+- Aviso inmediato si el nombre de red interna solo se diferencia de otro en
+  mayúsculas o espacios («lan» frente a «LAN»).
+- Las preguntas y confirmaciones (borrar mapa, quitar tarjeta, forzar
+  apagado, restaurar copia…) usan ventanas propias en lugar de las del
+  navegador.
+- Refactorización: el formulario de tarjeta de red es un único componente
+  (06-nicform.js) que usan el panel derecho y el diálogo.
+- Corregido: al cambiar el tipo de conexión justo después de escribir un
+  nombre, se podía quedar el nombre antiguo.
+- Corregido: «Borrar mapa» pedía confirmación incluso en el mapa automático.
 
 Novedades 2.3 (refactorización, sin cambios de funcionamiento)
 - Código reorganizado por responsabilidades (ver «Estructura del código»).
@@ -194,7 +211,7 @@ Estructura del código
   maps.go        mapas guardados             config.go  ruta de VBoxManage
   search.go      búsqueda en disco           events.go  avisos en vivo
   hoststats.go   uso de CPU/RAM              *_windows.go / *_other.go: código de cada sistema
-  web/index.html · web/app.css · web/js/01-core.js … 17-arranque.js (en orden de carga)
+  web/index.html · web/app.css · web/js/01-core.js … 18-arranque.js (en orden de carga)
   mapavbox_test.go  pruebas (go test)
 
 Compilar desde el código (Go 1.22+):

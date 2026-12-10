@@ -17,12 +17,13 @@ function powerSection(vm){
 }
 async function doPower(uuid, action, btn){
   const vm = data.vms.find(v=>v.uuid===uuid); if (!vm) return;
-  const msg = {poweroff:`¿Forzar el apagado de «${vm.name}»? Es como quitar el enchufe: se pierde lo que no esté guardado.`,
-               reset:`¿Reiniciar de golpe «${vm.name}»? Es como pulsar el botón de reset.`,
-               discard:`¿Descartar el estado guardado de «${vm.name}»? Será como si se hubiera apagado de golpe.`}[action];
-  if (msg && !confirm(msg)) return;
+  const ask = {
+    poweroff:[`¿Forzar el apagado de «${vm.name}»?`, "Es como quitar el enchufe: se pierde lo que no esté guardado.", "Forzar apagado"],
+    reset:   [`¿Reiniciar de golpe «${vm.name}»?`, "Es como pulsar el botón de reset: se pierde lo que no esté guardado.", "Reiniciar"],
+    discard: [`¿Descartar el estado guardado de «${vm.name}»?`, "Será como si se hubiera apagado de golpe.", "Descartar estado"]}[action];
+  if (ask && !await askConfirm(ask[1], {title:ask[0], ok:ask[2], danger:true})) return;
   if ((action==="start"||action==="headless") && hostStats && hostStats.memAvailMB && vm.memory > hostStats.memAvailMB){
-    if (!confirm(`«${vm.name}» necesita ${fmtMem(vm.memory)} de RAM y este PC solo tiene ${fmtMem(hostStats.memAvailMB)} libres. Puede ir muy lenta o no arrancar. ¿Iniciarla igualmente?`)) return;
+    if (!await askConfirm(`«${vm.name}» necesita ${fmtMem(vm.memory)} de RAM y este PC solo tiene ${fmtMem(hostStats.memAvailMB)} libres. Puede ir muy lenta o no arrancar.`, {title:"Poca memoria libre", ok:"Iniciar igualmente"})) return;
   }
   document.querySelectorAll("[data-power]").forEach(x=>x.disabled=true);
   const wait = {start:"Iniciando…", headless:"Iniciando…", acpi:"Enviando orden de apagado…", savestate:"Guardando estado…"}[action];

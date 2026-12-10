@@ -74,36 +74,35 @@ function switchMap(name){
   sel=null; editing=null; hwDraft=null; needFit=true;
   renderSidebar(); renderInspector(); loadDetails();
 }
-function askMapName(title, def){
-  const n = (prompt(title, def) || "").trim();
-  if (!n) return null;
-  if (n.length>60){ toast("Nombre demasiado largo", true); return null; }
-  if (n===AUTO){ toast("Nombre no válido", true); return null; }
-  if (mapsDoc.maps.some(m=>m.name.toLowerCase()===n.toLowerCase() && m!==curMap())){ toast("Ya existe un mapa con ese nombre", true); return null; }
-  return n;
+// Pide un nombre de mapa válido y único (o null si se cancela).
+function askMapName(title, def, current){
+  return askText(title, "Nombre del mapa", def, {validate: n =>
+    n.length>60 ? "Demasiado largo (máximo 60 caracteres)" :
+    n===AUTO ? "Nombre no válido" :
+    mapsDoc.maps.some(m=>m!==current && m.name.toLowerCase()===n.toLowerCase()) ? "Ya existe un mapa con ese nombre" : ""});
 }
 $("#mapSel").onchange = e=>switchMap(e.target.value);
-$("#mapNew").onclick = ()=>{
+$("#mapNew").onclick = async ()=>{
   let i = mapsDoc.maps.length+1, def = "Práctica "+i;
   while (mapsDoc.maps.some(m=>m.name===def)) def = "Práctica "+(++i);
-  const n = askMapName("Nombre del nuevo mapa (por ejemplo, «Práctica DHCP»):", def);
-  if (!n || mapsDoc.maps.some(m=>m.name.toLowerCase()===n.toLowerCase())) return;
+  const n = await askMapName("Nuevo mapa", def, null);
+  if (!n) return;
   persistMap();
   mapsDoc.maps.push({name:n, vms:[], pos:{}});
   switchMap(n);
   toast("Mapa creado: marca a la izquierda las máquinas que quieres añadir");
 };
-$("#mapRen").onclick = ()=>{
+$("#mapRen").onclick = async ()=>{
   if (isAuto()) return;
-  const m = curMap(), n = askMapName("Nuevo nombre para el mapa:", m.name);
+  const m = curMap(), n = await askMapName("Renombrar mapa", m.name, m);
   if (!n || n===m.name) return;
   m.name = n; mapsDoc.current = n; renderMapBar(); persistMap(); toast("Mapa renombrado");
 };
-$("#mapDel").onclick = ()=>{
+$("#mapDel").onclick = async ()=>{
+  if (isAuto()) return;
   if (mapsDoc.maps.length<2){ toast("Es el único mapa: crea otro antes de borrar este", true); return; }
   const m = curMap();
-  if (!confirm(`¿Eliminar el mapa «${m.name}»? Las máquinas virtuales NO se borran, solo este mapa.`)) return;
-  if (isAuto()) return;
+  if (!await askConfirm("Las máquinas virtuales NO se borran: solo desaparece este mapa.", {title:`¿Eliminar el mapa «${m.name}»?`, ok:"Eliminar mapa", danger:true})) return;
   mapsDoc.maps = mapsDoc.maps.filter(x=>x!==m);
   mapsDoc.current = mapsDoc.maps[0].name; useMap();
   sel=null; editing=null; hwDraft=null; needFit=true;

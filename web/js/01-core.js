@@ -113,17 +113,57 @@ function logCommands(j){
 }
 
 // Ventana modal: se cierra con Esc o pulsando fuera. Devuelve {el, close} o null si ya está abierta.
-function openModal(id, inner, boxAttrs = ""){
+// onClose se llama una sola vez, se cierre como se cierre.
+function openModal(id, inner, boxAttrs = "", onClose){
   if ($("#"+id)) return null;
   const el = document.createElement("div"); el.className = "modal"; el.id = id;
   el.innerHTML = `<div class="box" ${boxAttrs}>${inner}</div>`;
   document.body.appendChild(el);
   // Esc funciona aunque el foco se haya ido fuera de la ventana (p. ej. tras desactivar un botón)
   const onKey = e=>{ if (e.key==="Escape" && document.querySelector(".modal:last-of-type")===el){ e.stopImmediatePropagation(); close(); } };
-  const close = ()=>{ el.remove(); document.removeEventListener("keydown", onKey, true); };
+  let closed = false;
+  const close = ()=>{ if (closed) return; closed = true; el.remove(); document.removeEventListener("keydown", onKey, true); onClose && onClose(); };
   el.addEventListener("click", e=>{ if (e.target===el) close(); });
   document.addEventListener("keydown", onKey, true);
   return {el, close};
+}
+
+// Confirmación con el estilo de la aplicación (en lugar de confirm()). Resuelve true/false.
+function askConfirm(text, {title="¿Seguro?", ok="Aceptar", cancel="Cancelar", danger=false} = {}){
+  return new Promise(resolve=>{
+    let answer = false;
+    const md = openModal("dlgConfirm", `<div class="body" style="max-width:440px">
+        <h3 style="margin:0 0 8px">${esc(title)}</h3><div style="white-space:pre-line;line-height:1.5;color:var(--ink2)">${esc(text)}</div>
+        <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn" id="dlgNo">${esc(cancel)}</button><button class="btn ${danger?"dan":"pri"}" id="dlgOk">${esc(ok)}</button></div></div>`,
+      'role="alertdialog" aria-modal="true" style="max-width:460px"', ()=>resolve(answer));
+    if (!md){ resolve(false); return; }
+    md.el.addEventListener("click", e=>{ if (e.target.closest("#dlgOk")){ answer=true; md.close(); } else if (e.target.closest("#dlgNo")) md.close(); });
+    $("#dlgOk").focus({preventScroll:true});
+  });
+}
+
+// Petición de un texto (en lugar de prompt()). Resuelve el texto o null.
+// validate(texto) devuelve un mensaje de error o "".
+function askText(title, label, value = "", {ok="Aceptar", validate} = {}){
+  return new Promise(resolve=>{
+    let answer = null;
+    const md = openModal("dlgText", `<form class="body" id="dlgForm" autocomplete="off">
+        <h3 style="margin:0 0 12px">${esc(title)}</h3>
+        <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink2)">${esc(label)}
+          <input type="text" id="dlgInput" value="${esc(value)}" spellcheck="false" style="padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-weight:400"></label>
+        <div class="hint" id="dlgErr" style="color:var(--err);min-height:1.2em"></div>
+        <div class="row" style="margin-top:10px;justify-content:flex-end"><button type="button" class="btn" id="dlgNo">Cancelar</button><button type="submit" class="btn pri" id="dlgOk">${esc(ok)}</button></div></form>`,
+      'style="max-width:440px"', ()=>resolve(answer));
+    if (!md){ resolve(null); return; }
+    const inp = $("#dlgInput"); inp.focus({preventScroll:true}); inp.select();
+    md.el.addEventListener("click", e=>{ if (e.target.closest("#dlgNo")) md.close(); });
+    $("#dlgForm").onsubmit = e=>{
+      e.preventDefault();
+      const v = inp.value.trim(), err = !v ? "Escribe un nombre" : (validate ? validate(v) : "");
+      if (err){ $("#dlgErr").textContent = err; return; }
+      answer = v; md.close();
+    };
+  });
 }
 
 // Ejecuta fn cuando dejen de llegar llamadas durante ms milisegundos.

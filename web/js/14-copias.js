@@ -18,7 +18,7 @@ async function loadBackups(uuid, vm){
 }
 async function doRestore(uuid, id, when){
   const it = vmList.find(v=>v.uuid===uuid);
-  if (!confirm(`¿Restaurar «${it?it.name:"la máquina"}» tal como estaba el ${when}?\n\nSe perderán los cambios de configuración posteriores (red, CPU, RAM, nombre…). Antes se guarda una copia del estado actual, por si quieres volver atrás.`)) return;
+  if (!await askConfirm("Se perderán los cambios de configuración posteriores (red, CPU, RAM, nombre…). Antes se guarda una copia del estado actual, por si quieres volver atrás.", {title:`¿Restaurar «${it?it.name:"la máquina"}» tal como estaba el ${when}?`, ok:"Restaurar"})) return;
   toast("Restaurando…");
   const j = await apiSafe("/api/restore", {uuid, id});
   logCommands(j);

@@ -82,7 +82,9 @@ async def main():
         bk = api(f"/api/backups?uuid={W}")["backups"]
         log("6 copias", [x["action"] for x in bk])
         await pg.click(f'[data-node="vm:{W}"]'); await pg.wait_for_timeout(900)
-        await pg.locator("[data-restore]").last.click(); await pg.wait_for_timeout(2500)
+        await pg.locator("[data-restore]").last.click(); await pg.wait_for_timeout(400)
+        if await pg.query_selector("#dlgOk"): await pg.click("#dlgOk")
+        await pg.wait_for_timeout(2500)
         log("6 restaurada", vm(W)["name"], vm(W)["memory"], len([n for n in vm(W)["nics"].values() if n["type"] != "none"]))
         # comandos registrados
         await pg.click('[data-tab="log"]'); await pg.wait_for_timeout(300)
@@ -92,7 +94,10 @@ async def main():
         log("8 auto-vms", await pg.locator('#vp [data-node^="vm:"]').count())
         # mapa nuevo
         next_prompt.append("Practica X")
-        await pg.click("#mapNew"); await pg.wait_for_timeout(800)
+        await pg.click("#mapNew"); await pg.wait_for_timeout(500)
+        if await pg.query_selector("#dlgInput"):
+            await pg.fill("#dlgInput", "Practica X"); await pg.click("#dlgOk")
+        await pg.wait_for_timeout(800)
         await pg.click('input[data-vm="11111111-1111-1111-1111-111111111111"]'); await pg.wait_for_timeout(1200)
         log("9 mapas", await pg.eval_on_selector_all("#mapSel option", "e=>e.map(x=>x.textContent)"), "vms:", await pg.locator('#vp [data-node^="vm:"]').count())
         # ajustes y acerca de

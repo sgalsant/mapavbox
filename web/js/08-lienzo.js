@@ -60,14 +60,14 @@ function wirePlan(d, t){
   const netLabel = n => n.type==="nat" ? "NAT (propia)" : `${T[n.type].label} «${n.name}»`;
   if (d.kind==="connect"){
     const vm = nodeById.get(d.id).vm, why = canAdd(vm);
-    if (!t) return {ok:!why, empty:true, text: why ? `«${vm.name}»: ${why}` : `Soltar en vacío: nueva red interna para «${vm.name}»`};
+    if (!t) return {ok:!why, empty:true, text: why ? `«${vm.name}»: ${why}` : `Suelta aquí para elegir a qué red conectar «${vm.name}»`};
     if (t.id===d.id) return null;
     if (why) return {ok:false, text:`No se puede añadir una tarjeta a «${vm.name}»: ${why}`};
     if (t.kind==="net"){ const nn=netOf(t);
       return {ok:true, text:`Añadir adaptador ${freeSlot(vm)} a «${vm.name}» → ${netLabel(t)}`, changes:[{uuid:vm.uuid, slot:freeSlot(vm), ...nn, ...NEW, vm}]}; }
     const vm2 = t.vm, why2 = canAdd(vm2);
     if (why2) return {ok:false, text:`No se puede añadir una tarjeta a «${vm2.name}»: ${why2}`};
-    return {ok:true, pair:true, text:`Unir «${vm.name}» y «${vm2.name}» con una red interna nueva`, vms:[vm, vm2]};
+    return {ok:true, pair:true, text:`Unir «${vm.name}» y «${vm2.name}» con una red (la eliges al soltar)`, vms:[vm, vm2]};
   }
   // rewire: mover un adaptador existente a otra red
   const e = d.e, vm = e.vm;
@@ -94,24 +94,17 @@ function wireMove(ev){
   hint.textContent = plan ? plan.text : d.kind==="connect" ? "Suelta sobre una red para conectar · sobre otra máquina para unirlas · en vacío para crear una red interna nueva" : "Suelta sobre otra red para mover este adaptador · Esc para cancelar";
 }
 function wireEnd(){ $("#tmp").innerHTML=""; $("#dragHint").style.display="none"; }
-function uniqueIntnet(){ const used=new Set(knownIntnets().map(x=>x.toLowerCase())); let i=1; while (used.has("red"+i)) i++; return "red"+i; }
 async function wireDrop(d, ev){
   const t = targetAt(ev), plan = wirePlan(d, t);
   if (!plan) return;
   if (!plan.ok){ toast(plan.text, true); return; }
-  let changes = plan.changes;
   if (plan.empty || plan.pair){
-    const name = (prompt(plan.pair ? `Nombre de la red interna que unirá «${plan.vms[0].name}» y «${plan.vms[1].name}»:` : "Nombre de la nueva red interna:", uniqueIntnet()) || "").trim();
-    if (!name) return;
-    const exists = knownIntnets().find(x=>x!==name && x.toLowerCase()===name.toLowerCase());
-    if (exists && !confirm(`Ya existe «${exists}». «${name}» sería OTRA red distinta (VirtualBox distingue mayúsculas). ¿Seguir?`)) return;
-    const vms = plan.pair ? plan.vms : [nodeById.get(d.id).vm];
-    // la red nueva aparece donde se soltó (o entre las dos máquinas)
-    const w = toWorld(ev);
-    if (!pos["intnet:"+name]) pos["intnet:"+name] = plan.pair ? {x:(pos["vm:"+vms[0].uuid].x+pos["vm:"+vms[1].uuid].x)/2, y:(pos["vm:"+vms[0].uuid].y+pos["vm:"+vms[1].uuid].y)/2+90} : {x:w.x, y:w.y};
-    changes = vms.map(vm=>({uuid:vm.uuid, slot:vm.nics.find(x=>x.type==="none").slot, type:"intnet", network:name, nicType:"82540EM", cable:true, newMac:false, vm}));
+    const w = toWorld(ev), vms = plan.pair ? plan.vms : [nodeById.get(d.id).vm];
+    const at = plan.pair ? {x:(pos["vm:"+vms[0].uuid].x+pos["vm:"+vms[1].uuid].x)/2, y:(pos["vm:"+vms[0].uuid].y+pos["vm:"+vms[1].uuid].y)/2+90} : {x:w.x, y:w.y};
+    openNicDialog({vms, at});
+    return;
   }
-  confirmChanges(plan.empty||plan.pair ? (plan.pair ? `Unir «${changes[0].vm.name}» y «${changes[1].vm.name}» con la red interna «${changes[0].network}»` : `Añadir adaptador ${changes[0].slot} a «${changes[0].vm.name}» → Red interna «${changes[0].network}»`) : plan.text, changes);
+  confirmChanges(plan.text, plan.changes);
 }
 async function confirmChanges(title, changes){
   const strip = c => { const {vm, ...r} = c; return r; };
