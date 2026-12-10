@@ -23,6 +23,14 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 2.7
+- Las tarjetas instaladas pero «No conectadas» se ven en el mapa como una
+  pastilla discontinua «Adap. N · libre» dentro de la máquina. Se pueden
+  arrastrar a una red para conectarlas, a un hueco para elegir la red en un
+  diálogo o a otra máquina para unirlas. Un clic abre su edición y Supr
+  pregunta si eliminar la tarjeta. Funciona con la máquina encendida o
+  apagada (encendida no se puede eliminar la tarjeta).
+
 Novedades 2.6
 - Quitar una conexión: pulsa el enlace (o su etiqueta «Adap. N») en el mapa
   y pulsa Supr. MapaVBox pregunta si eliminar la tarjeta de red (máquina

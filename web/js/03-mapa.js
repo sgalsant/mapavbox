@@ -11,7 +11,7 @@ function buildGraph(){
   const add = n => { if (!nodeById.has(n.id)){ nodeById.set(n.id,n); nodes.push(n);} return nodeById.get(n.id); };
   for (const vm of data.vms){
     if (!vm || !vm.name) continue;
-    add({id:"vm:"+vm.uuid, kind:"vm", w:200, h:76, vm});
+    add({id:"vm:"+vm.uuid, kind:"vm", w:200, h: 76 + stubRows(unattachedNics(vm).length)*22, vm});
     for (const nic of vm.nics||[]){
       if (nic.type==="none" || nic.type==="null") continue;
       const id = netIdOf(vm,nic);
@@ -156,7 +156,7 @@ function svgContent(exp){
       const vm=n.vm, sc=stColor(vm.state), on=vm.state==="running";
       g += (isSel?`<rect x="-5" y="-5" width="${n.w+10}" height="${n.h+10}" rx="15" fill="none" stroke="#2563EB" stroke-opacity="0.18" stroke-width="6"/>`:"")+
            `<rect width="${n.w}" height="${n.h}" rx="11" fill="#fff" stroke="${isSel?"#2563EB":"#D5DAE1"}" stroke-width="${isSel?2:1.2}" filter="url(#${isSel?"sh2":"sh"})"/>`+
-           `<rect x="0" y="14" width="3.5" height="${n.h-28}" rx="1.75" fill="${sc}"/>`+
+           `<rect x="0" y="14" width="3.5" height="${76-28}" rx="1.75" fill="${sc}"/>`+
            `<rect x="12" y="20" width="30" height="21" rx="3" fill="#1E293B"/><rect x="15" y="23" width="24" height="15" rx="1.5" fill="${on?"#4ADE80":vm.state==="paused"?"#FBBF24":"#475569"}"/>`+
            `<rect x="24" y="42" width="6" height="5" fill="#1E293B"/><rect x="18" y="47" width="18" height="3" rx="1.5" fill="#1E293B"/>`+
            `<text x="52" y="25" font-family="${FONT}" font-size="13.5" font-weight="700" fill="#0F172A">${esc(trunc(vm.name,19))}</text>`+
@@ -181,6 +181,7 @@ function svgContent(exp){
       const ok = isOff(n.vm.state) && canWrite(n.vm) && (n.vm.nics||[]).some(x=>x.type==="none");
       g += `<g data-port="${esc(n.id)}" style="cursor:${ok?"crosshair":"not-allowed"}"><title>${ok?"Arrastra hasta una red para conectar una tarjeta nueva (o hasta otra máquina para unirlas con una red interna)":!canWrite(n.vm)?"Solo lectura para tu usuario":!isOff(n.vm.state)?"Apaga la máquina para añadir tarjetas":"No quedan huecos para más tarjetas"}</title><circle cx="${n.w}" cy="${n.h/2}" r="10" fill="${ok?"#0F172A":"#CBD5E1"}" stroke="#fff" stroke-width="2"/><path d="M${n.w-4.5} ${n.h/2}h9M${n.w} ${n.h/2-4.5}v9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>`;
     }
+    if (n.kind==="vm") g += stubsSVG(n);
     if (n.kind==="vm" && !canWrite(n.vm)){
       g += `<g transform="translate(${n.w-22},${n.h-24})"><title>Solo lectura para tu usuario</title><path d="M3 8 V5.5 a4 4 0 0 1 8 0 V8" fill="none" stroke="#B91C1C" stroke-width="1.8"/><rect x="1" y="8" width="12" height="9" rx="2" fill="#B91C1C"/></g>`;
     }
@@ -192,13 +193,35 @@ function svgContent(exp){
 }
 function renderGraph(){ $("#vp").innerHTML = svgContent(); applyView(); renderLegend(); }
 let legendOpen = ls.get("mv.legend", true);
+// Tarjetas instaladas pero «No conectadas»: pastillas discontinuas bajo la máquina, que se arrastran a una red.
+function unattachedNics(vm){ return (vm.nics||[]).filter(x=>x.type==="null"); }
+function stubRows(k){ return k ? Math.ceil(k/(k>2?3:2)) : 0; }
+function stubsSVG(n){
+  const list = unattachedNics(n.vm); if (!list.length) return "";
+  const vm = n.vm, can = canWrite(vm) && (isOff(vm.state)||isLive(vm.state));
+  // Las pastillas van dentro de la caja (que crece) para no chocar con los enlaces ni sus etiquetas.
+  const per = list.length>2 ? 3 : 2, w = per===3 ? 56 : 92, gap = 6;
+  let s = "";
+  list.forEach((nic, i)=>{
+    const row = Math.floor(i/per), inRow = Math.min(per, list.length-row*per), col = i%per;
+    const x0 = n.w/2 - (inRow*w + (inRow-1)*gap)/2, x = x0 + col*(w+gap), y = 72 + row*22;
+    const id = vm.uuid+":"+nic.slot, on = selEdge===id;
+    s += `<g data-stub="${id}" style="cursor:${can?"grab":"not-allowed"}"><title>${can?`Adaptador ${nic.slot} sin conectar: arrástralo a una red para conectarlo (o a un hueco para elegir la red). Clic para editarlo · Supr para eliminarlo`:canWrite(vm)?"Espera a que la máquina termine de cambiar de estado":"Solo lectura para tu usuario"}</title>`+
+      `<rect x="${x}" y="${y}" width="${w}" height="18" rx="9" fill="${on?"#E2E8F0":"#F8FAFC"}" stroke="${on?"#475569":"#94A3B8"}" stroke-width="${on?2:1.3}" stroke-dasharray="4 3"/>`+
+      `<circle cx="${x+10}" cy="${y+9}" r="3.2" fill="none" stroke="#64748B" stroke-width="1.5"/>`+
+      `<text x="${x+18}" y="${y+12.5}" font-family="${MONO}" font-size="10" fill="#334155">${per===3?nic.slot+" libre":"Adap. "+nic.slot+" · libre"}</text></g>`;
+  });
+  return s;
+}
 function renderLegend(){
   const L = $("#legend"); L.classList.toggle("closed", !legendOpen);
   if (!legendOpen){ L.innerHTML = `<button class="legbtn" id="legToggle" title="Mostrar la leyenda">${I("map")}Leyenda</button>`; return; }
   const used = new Set(edges.map(e=>e.nic.type));
   const list = used.size ? [...used] : ["intnet","natnetwork","nat","bridged","hostonly"];
   L.innerHTML = list.map(t=>`<div><i style="border-color:${T[t].color}"></i>${T[t].label}</div>`).join("") +
-    `<div><i style="border-color:#64748B;border-top-style:dashed"></i>Cable desconectado</div><button class="legx" id="legToggle" title="Ocultar la leyenda">${I("x")}</button>`;
+    `<div><i style="border-color:#64748B;border-top-style:dashed"></i>Cable desconectado</div>`+
+    (data.vms.some(v=>unattachedNics(v).length) ? `<div><b class="legstub">Adap. · libre</b>Tarjeta sin conectar (arrástrala)</div>` : "") +
+    `<button class="legx" id="legToggle" title="Ocultar la leyenda">${I("x")}</button>`;
 }
 function renderEmpty(err){
   const el=$("#empty");

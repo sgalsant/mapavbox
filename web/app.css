@@ -353,3 +353,5 @@ ul.plain li.fwr{display:block;padding:9px 0}
 .choice.dan b{color:#B91C1C}
 .choice.dan:hover:not(:disabled){border-color:#FCA5A5;background:#FEF2F2}
 .choice:disabled{opacity:.5;cursor:not-allowed}
+.legstub{font:600 9.5px var(--mono);color:#334155;border:1.3px dashed #94A3B8;border-radius:8px;padding:0 5px;background:#F8FAFC;margin-right:2px}
+svg [data-stub]:active{cursor:grabbing}

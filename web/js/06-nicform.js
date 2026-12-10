@@ -125,17 +125,22 @@ async function previewChanges(el, changes){
    o sobre otra máquina (dos máquinas unidas por la misma red). */
 function nodeIdFor(type, network, vm, slot){ return type==="nat" ? `nat:${vm.uuid}:${slot}` : `${type}:${network}`; }
 
-function openNicDialog({vms, at}){
+// fixed: adaptadores ya instalados (sin conectar) que se configuran en lugar de añadir uno nuevo.
+function openNicDialog({vms, at, fixed}){
   const pair = vms.length===2;
   const types = pair ? ["intnet","natnetwork","hostonly","bridged"] : EDIT_TYPES.filter(t=>t!=="null");
-  const st = nicState(null, {type:"intnet"});
-  const slots = vms.map(v=>v.nics.find(x=>x.type==="none").slot);
+  const slots = vms.map((v,i)=>(fixed && fixed[i]) || v.nics.find(x=>x.type==="none").slot);
+  const stubNic = fixed && fixed[0] ? vms[0].nics.find(x=>x.slot===fixed[0]) : null;
+  const st = nicState(stubNic, {type:"intnet", network:""});
+  const live = !!stubNic && isLive(vms[0].state);
   const names = vms.map(v=>"«"+esc(v.name)+"»");
-  const title = pair ? `Unir ${names[0]} y ${names[1]}` : `Nueva conexión de ${names[0]}`;
-  const sub = vms.map((v,i)=>`adaptador ${slots[i]} de ${names[i]}`).join(" y ");
+  const title = pair ? `Unir ${names[0]} y ${names[1]}` : stubNic ? `Conectar el adaptador ${slots[0]} de ${names[0]}` : `Nueva conexión de ${names[0]}`;
+  const sub = stubNic
+    ? `Se configurará el adaptador ${slots[0]} de ${names[0]}, que ahora está sin conectar${pair?`, y se añadirá el adaptador ${slots[1]} de ${names[1]}`:""}`
+    : vms.map((v,i)=>`adaptador ${slots[i]} de ${names[i]}`).join(" y ");
   const md = openModal("nicDlg", `<form class="body" id="ndForm" autocomplete="off">
       <h3 style="margin:0 0 4px;display:flex;gap:8px;align-items:center">${I("plug")}${title}</h3>
-      <div class="sub" style="margin-bottom:12px">Se añadirá el ${sub}.${pair?" Elige una red que puedan compartir las dos.":""}</div>
+      <div class="sub" style="margin-bottom:12px">${stubNic?sub:"Se añadirá el "+sub}.${pair?" Elige una red que puedan compartir las dos.":""}</div>
       <div class="ed nicdlg" data-f="fields"></div>
       ${slots.some(s=>s>4)?`<div class="hint" style="color:var(--warn)">Los adaptadores 5 a 8 funcionan, pero la ventana de Configuración de VirtualBox solo muestra del 1 al 4.</div>`:""}
       <div class="hint" style="margin:12px 0 4px">Se ejecutará:</div><div class="cmd" id="ndPrev">…</div>
@@ -150,7 +155,7 @@ function openNicDialog({vms, at}){
     const ok = await previewChanges($("#ndPrev"), changes());
     if ($("#ndYes")) $("#ndYes").disabled = !ok;
   }, 180);
-  mountNicForm(box, st, {isNew:true, live:false, types, suggestNew:true, onChange:prev});
+  mountNicForm(box, st, {isNew:true, live, types, suggestNew:true, onChange:prev});
   prev();
   const first = box.querySelector('[data-f="net"]') || box.querySelector('[data-f="type"]');
   first.focus({preventScroll:true}); if (first.select) first.select();

@@ -8,8 +8,9 @@ cv.addEventListener("pointerdown", ev=>{
   if (ev.button!==0) return;
   ev.preventDefault();
   const nEl=ev.target.closest("[data-node]"), eEl=ev.target.closest("[data-edge]");
-  const pEl=ev.target.closest("[data-port]"), lEl=ev.target.closest("[data-elabel]");
+  const pEl=ev.target.closest("[data-port]"), lEl=ev.target.closest("[data-elabel]"), sEl=ev.target.closest("[data-stub]");
   cv.setPointerCapture(ev.pointerId);
+  if (sEl){ const e=stubEdge(sEl.dataset.stub); if (e){ drag={kind:"rewire", stub:true, edge:e.id, e, sx:ev.clientX, sy:ev.clientY, moved:false}; return; } }
   if (pEl){ drag={kind:"connect", id:pEl.dataset.port, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
   if (lEl){ const e=edges.find(x=>x.id===lEl.dataset.elabel); if (e){ drag={kind:"rewire", edge:e.id, e, sx:ev.clientX, sy:ev.clientY, moved:false, vx:view.x, vy:view.y}; return; } }
   if (nEl){ const id=nEl.dataset.node, w=toWorld(ev); drag={kind:"node", id, dx:w.x-pos[id].x, dy:w.y-pos[id].y, sx:ev.clientX, sy:ev.clientY, moved:false}; }
@@ -28,6 +29,11 @@ cv.addEventListener("pointerup", ev=>{
   if (d.kind==="connect" || d.kind==="rewire"){
     wireEnd();
     if (d.moved){ wireDrop(d, ev); return; }
+    if (d.kind==="rewire" && d.stub){   // clic sin arrastrar: seleccionar y editar ese adaptador
+      const vm=d.e.vm; sel=d.e.a; selEdge=d.e.id; hwDraft=null; infoEdit=null; fwdDraft=null;
+      editing = (isOff(vm.state)||isLive(vm.state)) && canWrite(vm) ? {uuid:vm.uuid, slot:d.e.nic.slot, isNew:false} : null;
+      renderGraph(); renderInspector(); return;
+    }
     if (d.kind==="rewire"){ d.kind="pan"; } else { const n=nodeById.get(d.id); if (n && !(isOff(n.vm.state)&&canWrite(n.vm))) toast(n.vm.state&&!isOff(n.vm.state)?"Apaga la máquina para añadir tarjetas":"Solo lectura para tu usuario", true); else toast("Arrastra desde el «+» hasta una red"); return; }
   }
   if (d.kind==="node" && d.moved){ savePos(); return; }
@@ -69,8 +75,21 @@ function wirePlan(d, t){
     if (why2) return {ok:false, text:`No se puede añadir una tarjeta a «${vm2.name}»: ${why2}`};
     return {ok:true, pair:true, text:`Unir «${vm.name}» y «${vm2.name}» con una red (la eliges al soltar)`, vms:[vm, vm2]};
   }
-  // rewire: mover un adaptador existente a otra red
+  // rewire: mover un adaptador existente a otra red (o conectar uno que está libre)
   const e = d.e, vm = e.vm;
+  if (d.stub){
+    const why = !canWrite(vm) ? "es de solo lectura para tu usuario" : !(isOff(vm.state)||isLive(vm.state)) ? `está en estado «${stLabel(vm.state)}»` : "";
+    if (!t) return {ok:!why, empty:true, text: why ? `«${vm.name}» ${why}` : `Suelta aquí para elegir a qué red conectar el adaptador ${e.nic.slot} de «${vm.name}»`};
+    if (t.id===e.a) return null;
+    if (why) return {ok:false, text:`«${vm.name}» ${why}`};
+    if (t.kind==="vm"){
+      const vm2 = t.vm, why2 = canAdd(vm2);
+      if (why2) return {ok:false, text:`No se puede añadir una tarjeta a «${vm2.name}»: ${why2}`};
+      return {ok:true, pair:true, text:`Unir «${vm.name}» (adap. ${e.nic.slot}) y «${vm2.name}» con una red (la eliges al soltar)`, vms:[vm, vm2], fixed:[e.nic.slot]};
+    }
+    const nn = netOf(t);
+    return {ok:true, text:`Conectar el adaptador ${e.nic.slot} de «${vm.name}» → ${netLabel(t)}`, changes:[{uuid:vm.uuid, slot:e.nic.slot, ...nn, nicType:"", cable:e.nic.cable, newMac:false, vm}]};
+  }
   if (!t || t.kind!=="net") return t ? {ok:false, text:"Suelta el adaptador sobre una red"} : null;
   if (t.id===e.b) return null;
   if (!canWrite(vm)) return {ok:false, text:`«${vm.name}» es de solo lectura para tu usuario`};
@@ -82,6 +101,7 @@ function wireMove(ev){
   const w = toWorld(ev), t = targetAt(ev), d = drag;
   let from;
   if (d.kind==="connect"){ const n=nodeById.get(d.id); from={x:pos[d.id].x+n.w/2, y:pos[d.id].y}; }
+  else if (d.stub){ const p=pos[d.e.a], n=nodeById.get(d.e.a); from={x:p.x, y:p.y+n.h/2}; }
   else { const p=pos[d.e.a]; from={x:p.x, y:p.y}; }
   const plan = wirePlan(d, t);
   const col = !plan ? "#64748B" : plan.ok ? "#16A34A" : "#DC2626";
@@ -91,7 +111,7 @@ function wireMove(ev){
   const hint = $("#dragHint");
   hint.style.display = "";
   hint.style.background = plan && !plan.ok ? "#B91C1CEE" : "#0F172AEE";
-  hint.textContent = plan ? plan.text : d.kind==="connect" ? "Suelta sobre una red para conectar · sobre otra máquina para unirlas · en vacío para crear una red interna nueva" : "Suelta sobre otra red para mover este adaptador · Esc para cancelar";
+  hint.textContent = plan ? plan.text : d.stub ? "Suelta sobre una red para conectar este adaptador · Esc para cancelar" : d.kind==="connect" ? "Suelta sobre una red para conectar · sobre otra máquina para unirlas · en vacío para crear una red interna nueva" : "Suelta sobre otra red para mover este adaptador · Esc para cancelar";
 }
 function wireEnd(){ $("#tmp").innerHTML=""; $("#dragHint").style.display="none"; }
 async function wireDrop(d, ev){
@@ -99,9 +119,9 @@ async function wireDrop(d, ev){
   if (!plan) return;
   if (!plan.ok){ toast(plan.text, true); return; }
   if (plan.empty || plan.pair){
-    const w = toWorld(ev), vms = plan.pair ? plan.vms : [nodeById.get(d.id).vm];
+    const w = toWorld(ev), vms = plan.pair ? plan.vms : d.stub ? [d.e.vm] : [nodeById.get(d.id).vm];
     const at = plan.pair ? {x:(pos["vm:"+vms[0].uuid].x+pos["vm:"+vms[1].uuid].x)/2, y:(pos["vm:"+vms[0].uuid].y+pos["vm:"+vms[1].uuid].y)/2+90} : {x:w.x, y:w.y};
-    openNicDialog({vms, at});
+    openNicDialog({vms, at, fixed: plan.fixed || (d.stub ? [d.e.nic.slot] : null)});
     return;
   }
   confirmChanges(plan.text, plan.changes);
@@ -165,20 +185,27 @@ document.addEventListener("keydown", e=>{ if (e.key==="Escape" && drag && (drag.
   if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; selEdge=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); } });
 
 /* ---------- Quitar una conexión (enlace seleccionado + Supr) ---------- */
+// Pseudo-enlace de una tarjeta «No conectada» (no está en «edges» porque no va a ninguna red).
+function stubEdge(id){
+  const i = id.lastIndexOf(":"), vm = data.vms.find(v=>v.uuid===id.slice(0,i)), slot = +id.slice(i+1);
+  const nic = vm && (vm.nics||[]).find(x=>x.slot===slot && x.type==="null");
+  return nic ? {id, a:"vm:"+vm.uuid, b:null, vm, nic} : null;
+}
 async function deleteEdge(eid){
-  const e = edges.find(x=>x.id===eid);
+  const e = edges.find(x=>x.id===eid) || stubEdge(eid);
   if (!e || sel!==e.a){ selEdge=null; renderGraph(); return; }   // la selección ya no es esa conexión
   const vm = e.vm, n = e.nic, off = isOff(vm.state), live = isLive(vm.state);
-  const where = (T[n.type]||{label:n.type}).label + (n.type==="nat" ? "" : " «"+(n.network||"?")+"»");
+  const free = n.type==="null";
+  const where = (T[n.type]||{label:n.type}).label + (n.type==="nat"||free ? "" : " «"+(n.network||"?")+"»");
   if (!canWrite(vm)){ toast(`«${vm.name}» es de solo lectura para tu usuario`, true); return; }
   if (!off && !live){ toast("La máquina está cambiando de estado: espera un momento", true); return; }
-  const pick = await askChoice(`Adaptador ${n.slot} de «${vm.name}», conectado a ${where}.`, {
-    title:"¿Quitar esta conexión?",
+  const pick = await askChoice(free ? `Adaptador ${n.slot} de «${vm.name}», ahora sin conectar.` : `Adaptador ${n.slot} de «${vm.name}», conectado a ${where}.`, {
+    title: free ? "¿Eliminar esta tarjeta?" : "¿Quitar esta conexión?",
     choices:[
       {id:"none", cls:"dan", label:"Eliminar la tarjeta de red", disabled:!off,
        hint: off ? `La máquina se queda sin el adaptador ${n.slot}.` : "Apaga la máquina para poder eliminar la tarjeta."},
-      {id:"null", def:true, label:"Quitar solo la conexión",
-       hint:`La tarjeta se queda instalada pero «No conectada» (sin red), con la misma MAC y modelo.${live?" Se aplica en caliente.":""}`}]});
+      ...(free ? [] : [{id:"null", def:true, label:"Quitar solo la conexión",
+       hint:`La tarjeta se queda instalada pero «No conectada» (sin red), con la misma MAC y modelo.${live?" Se aplica en caliente.":""}`}])]});
   if (!pick) return;
   const ok = await applyNic({uuid:vm.uuid, slot:n.slot, type:pick, network:"", nicType:"", cable:pick==="none"?false:n.cable, newMac:false});
   if (ok){ selEdge=null; editing=null; sel="vm:"+vm.uuid; await loadVMs(); await loadDetails(); }
