@@ -92,9 +92,17 @@ function staleBanner(){
   d.innerHTML=`<div style="background:#fff;border-radius:14px;padding:22px 26px;max-width:420px;text-align:center"><b style="font-size:17px">MapaVBox se ha reiniciado</b><p style="color:#475569">Esta pestaña es de una sesión anterior.</p><button class="btn pri" onclick="location.reload()">Recargar</button></div>`;
   document.body.appendChild(d);
 }
-function toast(msg, bad){
-  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (bad?" bad":"");
-  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className="toast", bad?5000:2600);
+// Aviso breve abajo. action = {label, fn} añade un botón (p. ej. «Deshacer») y alarga el aviso.
+function toast(msg, bad, action){
+  const t = $("#toast");
+  t.textContent = msg;
+  if (action){
+    const b = document.createElement("button"); b.className = "tbtn"; b.innerHTML = I("undo") + esc(action.label);
+    b.onclick = ()=>{ t.className = "toast"; action.fn(); };
+    t.appendChild(b);
+  }
+  t.className = "toast show" + (bad?" bad":"") + (action?" act":"");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className="toast", bad?5000: action?7000:2600);
 }
 
 /* ---------- Utilidades comunes ---------- */

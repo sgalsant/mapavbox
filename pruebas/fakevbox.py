@@ -89,7 +89,8 @@ def main(a):
     if a[:2] == ["list", "natnetworks"]:
         for n in s["natnets"]:
             print(f"Name:         {n['name']}\nNetwork:      {n['cidr']}\nGateway:      x\nDHCP Server:  {'Yes' if n['dhcp'] else 'No'}\nIPv6:         No\nEnabled:      Yes")
-            if n["name"] == "NatNetwork": print("Port-forwarding (ipv4)\n        ssh-kali:tcp:[]:2223:[10.0.2.4]:22")
+            rules = n.get("rules", ["ssh-kali:tcp:[]:2223:[10.0.2.4]:22"] if n["name"] == "NatNetwork" else [])
+            if rules: print("Port-forwarding (ipv4)\n" + "\n".join("        " + r for r in rules))
             print()
         return
     if a[:2] == ["list", "intnets"]:
@@ -126,6 +127,14 @@ def main(a):
             print("VBoxManage: error: The machine is locked for a session", file=sys.stderr); sys.exit(1)
         i = 2
         while i < len(a):
+            mm = re.match(r"--natpf(\d)$", a[i])
+            if mm:
+                n = v["nics"][mm.group(1)]
+                if a[i+1] == "delete":
+                    n["fwd"] = [r for r in n.get("fwd", []) if r.split(",")[0] != a[i+2]]; i += 3
+                else:
+                    n.setdefault("fwd", []).append(a[i+1]); i += 2
+                continue
             if a[i] in ("--name", "--description"):
                 v[a[i][2:]] = a[i+1]; i += 2; continue
             if a[i] == "--ioapic":
@@ -138,7 +147,7 @@ def main(a):
             elif k in ("intnet", "bridgeadapter", "hostonlyadapter", "nat-network"): n["net"] = val
             elif k == "nictype": n["nictype"] = val
             elif k == "cableconnected": n["cable"] = val
-            elif k == "macaddress": n["mac"] = "080027" + "".join(random.choice("0123456789ABCDEF") for _ in range(6))
+            elif k == "macaddress": n["mac"] = val if val != "auto" else "080027" + "".join(random.choice("0123456789ABCDEF") for _ in range(6))
             else: print("bad opt " + k, file=sys.stderr); sys.exit(1)
         save(s); return
     if a[0] == "startvm":
@@ -153,6 +162,17 @@ def main(a):
         if v["state"] not in ("running", "paused"):
             print("VBoxManage: error: Machine is not currently running", file=sys.stderr); sys.exit(1)
         v["state"] = {"acpipowerbutton": "poweroff", "poweroff": "poweroff", "pause": "paused", "resume": "running", "savestate": "saved", "reset": "running"}[a[2]]
+        save(s); return
+    if a[0] == "controlvm" and re.match(r"natpf\d$", a[2]):
+        v = find(s, a[1]); n = v["nics"][a[2][5:]]
+        if a[3] == "delete": n["fwd"] = [r for r in n.get("fwd", []) if r.split(",")[0] != a[4]]
+        else: n.setdefault("fwd", []).append(a[3])
+        save(s); return
+    if a[:2] == ["natnetwork", "modify"]:
+        d = a[2:]; name = d[d.index("--netname")+1]; k = d.index("--port-forward-4")
+        nn = next(x for x in s["natnets"] if x["name"] == name)
+        if d[k+1] == "delete": nn["rules"] = [r for r in nn.get("rules", []) if r.split(":")[0] != d[k+2]]
+        else: nn.setdefault("rules", []).append(d[k+1])
         save(s); return
     if a[0] == "controlvm":
         v = find(s, a[1])

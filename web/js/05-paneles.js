@@ -59,12 +59,56 @@ $("#dockbody").addEventListener("click", async e=>{
 function copy(t){ navigator.clipboard?.writeText(t).then(()=>toast("Copiado al portapapeles"), ()=>toast("No se pudo copiar", true)); }
 
 /* ---------- Aplicar cambios ---------- */
+/* ---------- Deshacer ----------
+   Cada cambio guarda cómo volver atrás (los valores anteriores). Ctrl+Z o el botón
+   «Deshacer» los aplican en orden inverso; varios cambios de una vez forman un grupo. */
+const undoStack = [];
+let undoGroup = null, undoing = false;
+function pushUndo(label, step){
+  if (undoing) return;
+  if (undoGroup){ undoGroup.steps.unshift(step); return; }
+  undoStack.push({label, steps:[step]});
+  if (undoStack.length > 30) undoStack.shift();
+  renderUndo();
+}
+async function withUndoGroup(label, fn){
+  const prev = undoGroup; undoGroup = {label, steps:[]};
+  try{ return await fn(); }
+  finally{ const g = undoGroup; undoGroup = prev; if (g.steps.length){ undoStack.push(g); renderUndo(); } }
+}
+function renderUndo(){
+  const b = $("#bUndo"), last = undoStack[undoStack.length-1];
+  b.disabled = !last; b.title = last ? `Deshacer: ${last.label} (Ctrl+Z)` : "No hay nada que deshacer";
+}
+function offerUndo(msg){ toast(msg, false, undoStack.length ? {label:"Deshacer", fn:undoLast} : null); }
+async function undoLast(){
+  const u = undoStack.pop(); renderUndo();
+  if (!u){ toast("No hay nada que deshacer"); return; }
+  undoing = true; let ok = true;
+  try{ for (const step of u.steps){ if (!await step()){ ok = false; break; } } }
+  finally{ undoing = false; }
+  toast(ok ? "Deshecho: "+u.label : "No se pudo deshacer del todo: "+u.label, !ok);
+  await loadVMs(); await loadDetails();
+}
+
+// Aplica un cambio de tarjeta y guarda cómo deshacerlo (valores que tenía antes).
 async function applyNic(change){
+  const vm = data.vms.find(v=>v.uuid===change.uuid);
+  const cur = vm && vm.nics.find(n=>n.slot===change.slot);
   const j = await apiSafe("/api/nic", change);
   logCommands(j);
   if (!j.ok){ toast(j.error, true); dockTab="log"; renderDock(); return false; }
-  if (!(j.commands||[]).length) toast("No había nada que cambiar");
-  else toast("Cambios aplicados · copia de seguridad guardada");
+  if (!(j.commands||[]).length){ toast("No había nada que cambiar"); return true; }
+  if (cur && !change.dryRun){
+    const back = {uuid:change.uuid, slot:change.slot, type:cur.type, network:cur.network||"", nicType:cur.type==="none"?"":(cur.nicType||""),
+                  cable:cur.cable, newMac:false, mac: cur.type==="none" ? "" : cur.mac};
+    pushUndo(`red de «${vm.name}» (adap. ${change.slot})`, async ()=>{
+      const r = await apiSafe("/api/nic", back); logCommands(r);
+      if (!r.ok) toast(r.error, true);
+      return r.ok;
+    });
+  }
+  if (!undoGroup) offerUndo("Cambios aplicados · copia de seguridad guardada");
   renderDock();
   return true;
 }

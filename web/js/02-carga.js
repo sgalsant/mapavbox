@@ -41,5 +41,5 @@ function afterData(quiet){
   if (sel && sel!=="host" && sel!=="settings" && !sel.startsWith("bak:") && !nodeById.has(sel)) sel = null;
   if (added===2 || (added && !quiet) || needFit){ fitView(); needFit=false; }
   renderGraph(); renderEmpty(); renderDock(); renderSidebar();
-  if (!(quiet && (editing||hwDraft||infoEdit||sel==="settings"))) renderInspector();
+  if (!(quiet && (editing||hwDraft||infoEdit||fwdDraft||sel==="settings"))) renderInspector();
 }

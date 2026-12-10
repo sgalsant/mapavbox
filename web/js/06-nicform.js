@@ -163,7 +163,10 @@ function openNicDialog({vms, at}){
     // la red nueva aparece donde se soltó el «+» (o entre las dos máquinas)
     const id = nodeIdFor(list[0].type, list[0].network, vms[0], slots[0]);
     if (at && !pos[id]) pos[id] = at;
-    for (const c of list){ if (!await applyNic(c)) break; }
+    await withUndoGroup(pair ? `unir «${vms[0].name}» y «${vms[1].name}»` : `nueva conexión de «${vms[0].name}»`, async ()=>{
+      for (const c of list){ if (!await applyNic(c)) break; }
+    });
+    offerUndo("Conexión creada · copia de seguridad guardada");
     md.close(); await loadDetails();
   };
 }

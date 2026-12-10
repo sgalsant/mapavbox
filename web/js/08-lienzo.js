@@ -32,7 +32,7 @@ cv.addEventListener("pointerup", ev=>{
   }
   if (d.kind==="node" && d.moved){ savePos(); return; }
   if (d.moved) return;
-  hwDraft=null; infoEdit=null;
+  hwDraft=null; infoEdit=null; fwdDraft=null;
   if (d.kind==="node"){
     const now = Date.now();
     if (lastClick.id===d.id && now-lastClick.t < 450){ lastClick={id:null,t:0}; nodeDoubleClick(d.id); return; }
@@ -125,7 +125,8 @@ async function confirmChanges(title, changes){
     if (e.target.id==="wmNo"){ close(); return; }
     if (e.target.id!=="wmYes") return;
     e.target.disabled = true;
-    for (const c of changes){ if (!await applyNic({...strip(c), dryRun:false})) break; }
+    await withUndoGroup(title, async ()=>{ for (const c of changes){ if (!await applyNic({...strip(c), dryRun:false})) break; } });
+    offerUndo("Cambios aplicados · copia de seguridad guardada");
     close(); await loadDetails();
   });
   m.addEventListener("keydown", e=>{ if (e.key==="Enter") $("#wmYes").click(); });
@@ -155,4 +156,4 @@ cv.addEventListener("wheel", ev=>{
 },{passive:false});
 window.addEventListener("resize", ()=>applyView());
 document.addEventListener("keydown", e=>{ if (e.key==="Escape" && drag && (drag.kind==="connect"||drag.kind==="rewire")){ drag=null; wireEnd(); return; }
-  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; editing=null; hwDraft=null; infoEdit=null; renderGraph(); renderInspector(); } });
+  if (e.key==="Escape" && !e.target.closest("input,select,textarea")){ sel=null; editing=null; hwDraft=null; infoEdit=null; fwdDraft=null; renderGraph(); renderInspector(); } });

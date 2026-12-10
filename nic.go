@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -18,12 +19,15 @@ type NicChange struct {
 	NicType string `json:"nicType"`
 	Cable   bool   `json:"cable"`
 	NewMAC  bool   `json:"newMac"`
+	MAC     string `json:"mac"` // MAC concreta (para deshacer un cambio); vacía = no tocar
 	DryRun  bool   `json:"dryRun"`
 }
 
 var validAttach = map[string]bool{"nat": true, "natnetwork": true, "intnet": true, "bridged": true, "hostonly": true, "null": true, "none": true}
 
 var validNicType = map[string]bool{"Am79C970A": true, "Am79C973": true, "Am79C960": true, "82540EM": true, "82543GC": true, "82545EM": true, "virtio": true, "": true}
+
+var reMAC = regexp.MustCompile(`^[0-9A-F]{12}$`)
 
 var attachLabel = map[string]string{"nat": "NAT", "natnetwork": "Red NAT", "intnet": "Red interna", "bridged": "Puente", "hostonly": "Solo-anfitrión", "null": "No conectado", "none": "quitar tarjeta"}
 
@@ -50,6 +54,10 @@ func planChange(c NicChange) ([][]string, VM, error) {
 	}
 	if !validNicType[c.NicType] {
 		return nil, VM{}, errors.New("modelo de tarjeta no válido")
+	}
+	mac := normMAC(c.MAC)
+	if mac != "" && !reMAC.MatchString(mac) {
+		return nil, VM{}, errors.New("MAC no válida (12 cifras hexadecimales)")
 	}
 	vm, err := vmInfo(c.UUID)
 	if err != nil {
@@ -91,7 +99,10 @@ func planChange(c NicChange) ([][]string, VM, error) {
 				a = append(a, "--nictype"+s, c.NicType)
 			}
 			a = append(a, "--cableconnected"+s, onOff(c.Cable))
-			if c.NewMAC || cur.Type == "none" && cur.MAC == "" {
+			switch {
+			case mac != "" && mac != cur.MAC:
+				a = append(a, "--macaddress"+s, mac)
+			case mac == "" && (c.NewMAC || cur.Type == "none" && cur.MAC == ""):
 				a = append(a, "--macaddress"+s, "auto")
 			}
 		}
@@ -103,8 +114,8 @@ func planChange(c NicChange) ([][]string, VM, error) {
 		if c.NicType != "" && c.NicType != cur.NicType {
 			return nil, VM{}, errors.New("el modelo de tarjeta solo se puede cambiar con la máquina apagada")
 		}
-		if c.NewMAC {
-			return nil, VM{}, errors.New("la MAC solo se puede regenerar con la máquina apagada")
+		if c.NewMAC || (mac != "" && mac != cur.MAC) {
+			return nil, VM{}, errors.New("la MAC solo se puede cambiar con la máquina apagada")
 		}
 		var cmds [][]string
 		if c.Type != cur.Type || (needsName && name != cur.Network) {

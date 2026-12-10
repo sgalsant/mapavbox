@@ -67,6 +67,18 @@ function computeWarnings(){
       if (n.guestIP && n.guestIP.startsWith("169.254.")) push("warn", `«${vm.name}» (adap. ${n.slot}) tiene ${n.guestIP}: no ha recibido IP por DHCP.`, [id]);
     }
   }
+  // Un mismo puerto del PC reenviado a varias máquinas: solo funciona en una
+  const byPort = {};
+  for (const vm of data.vms) for (const f of vm.forwards||[]) (byPort[f.proto+":"+f.hostPort] = byPort[f.proto+":"+f.hostPort] || []).push({vm, f});
+  for (const k in byPort){
+    const L = byPort[k], vms = [...new Map(L.map(x=>[x.vm.uuid, x.vm])).values()];
+    if (L.length < 2) continue;
+    const [proto, port] = k.split(":");
+    push("error", vms.length>1
+      ? `El puerto ${port} (${proto.toUpperCase()}) del PC está reenviado a la vez a ${vms.map(v=>"«"+v.name+"»").join(" y ")}. Solo funcionará en la primera que arranque: cambia el puerto del PC en una de ellas.`
+      : `«${vms[0].name}» tiene ${L.length} reglas con el mismo puerto ${port} (${proto.toUpperCase()}) del PC (${L.map(x=>"«"+x.f.name+"»").join(", ")}): solo funcionará una. Cambia el puerto en las demás.`,
+      vms.map(v=>"vm:"+v.uuid));
+  }
   for (const v of vmList) if (v.inaccessible) push("error", `«${v.name}» está inaccesible: VirtualBox no puede leer su archivo .vbox (dañado o movido). Puedes restaurar una copia de seguridad.`, [], [{label:"Ver copias", uuid:v.uuid, kind:"bak", off:true}]);
   const order={error:0,warn:1,info:2}; W.sort((a,b)=>order[a.level]-order[b.level]);
   return W;

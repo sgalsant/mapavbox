@@ -27,10 +27,12 @@ function infoPreview(){
 async function saveInfo(){
   if (!infoEdit) return;
   $("#infSave").disabled = true;
-  const j = await api("/api/info", {uuid:infoEdit.uuid, name:infoEdit.name, description:infoEdit.description, dryRun:false});
+  const vm = data.vms.find(v=>v.uuid===infoEdit.uuid), prev = {uuid:vm.uuid, name:vm.name, description:vm.description||""};
+  const j = await apiSafe("/api/info", {uuid:infoEdit.uuid, name:infoEdit.name, description:infoEdit.description, dryRun:false});
   logCommands(j);
   if (!j.ok){ toast(j.error, true); $("#infSave").disabled=false; return; }
-  toast("Máquina actualizada"); infoEdit=null;
+  if ((j.commands||[]).length) pushUndo(`nombre/descripción de «${prev.name}»`, async ()=>{ const r=await apiSafe("/api/info", prev); logCommands(r); if (!r.ok) toast(r.error, true); return r.ok; });
+  offerUndo("Máquina actualizada"); infoEdit=null;
   await loadVMs(); await loadDetails();
 }
 
@@ -91,8 +93,10 @@ $("#insp").addEventListener("input", e=>{
 async function saveHW(){
   if (!hwDraft) return;
   $("#hwSave").disabled = true;
-  const j = await api("/api/hw", {...hwDraft, dryRun:false});
+  const vm = data.vms.find(v=>v.uuid===hwDraft.uuid), prev = {uuid:vm.uuid, cpus:vm.cpus, memory:vm.memory};
+  const j = await apiSafe("/api/hw", {...hwDraft, dryRun:false});
   logCommands(j);
   if (!j.ok){ toast(j.error, true); $("#hwSave").disabled=false; return; }
-  toast("Procesadores y memoria actualizados"); hwDraft=null; await loadDetails();
+  if ((j.commands||[]).length) pushUndo(`procesadores y memoria de «${vm.name}»`, async ()=>{ const r=await apiSafe("/api/hw", prev); logCommands(r); if (!r.ok) toast(r.error, true); return r.ok; });
+  offerUndo("Procesadores y memoria actualizados"); hwDraft=null; await loadDetails();
 }

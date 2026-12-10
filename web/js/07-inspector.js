@@ -16,6 +16,7 @@ function renderInspector(){
   const n = nodeById.get(sel);
   if (!n){ sel=null; el.innerHTML = helpPanel(); return; }
   el.innerHTML = n.kind==="vm" ? vmPanel(n.vm) + `<div class="sect">Copias de seguridad</div><div id="bakList" data-uuid="${n.vm.uuid}"><span class="sub">Cargando…</span></div>` : netPanel(n);
+  if (n.kind==="vm" && fwdDraft && fwdDraft.uuid===n.vm.uuid && $("#fwdForm")) fwdPreview();
   if (n.kind==="vm"){ hwHints(); if (hwDraft && hwDraft.uuid===n.vm.uuid) hwUpdate("cpus"); loadBackups(n.vm.uuid, n.vm); }
   if (editing) wireForm();
 }
@@ -93,7 +94,7 @@ function editingVM(){ return data.vms.find(v=>v.uuid===editing.uuid); }
 function currentChange(dry){
   return {uuid:editing.uuid, slot:editing.slot, ...nicFormValue($("#edFields"), editing.st), dryRun:!!dry};
 }
-const schedulePreview = debounce(()=>{ if ($("#preview")) previewChanges($("#preview"), [currentChange(true)]); }, 180);
+const schedulePreview = debounce(()=>{ if ($("#preview") && editing) previewChanges($("#preview"), [currentChange(true)]); }, 180);
 function wireForm(){
   const f=$("#edForm"); if (!f) return;
   const vm = editingVM(), cur = vm.nics.find(x=>x.slot===editing.slot);

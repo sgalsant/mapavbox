@@ -5,6 +5,12 @@
 $("#bIPs").classList.toggle("on", showIPs);
 $("#bIPs").onclick = ()=>{ showIPs=!showIPs; ls.set("mv.ips",showIPs); $("#bIPs").classList.toggle("on",showIPs); renderGraph(); };
 $("#bFit").onclick = fitView;
+$("#bUndo").onclick = ()=>undoLast();
+document.addEventListener("keydown", e=>{
+  if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==="z" && !e.target.closest("input,textarea,select") && !document.querySelector(".modal")){
+    e.preventDefault(); undoLast();
+  }
+});
 $("#legend").addEventListener("click", e=>{ if (e.target.closest("#legToggle")){ legendOpen=!legendOpen; ls.set("mv.legend", legendOpen); renderLegend(); } });
 $("#bLayout").onclick = ()=>{ layout(true); fitView(); renderGraph(); };
 $("#bRefresh").onclick = async ()=>{ await loadVMs(); await loadDetails(false, true); toast("Actualizado"); };
