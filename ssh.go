@@ -141,8 +141,18 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 		c := loadCreds()[id]
 		credMu.Unlock()
 		ssh := findSSH()
+		port, _ := strconv.Atoi(r.URL.Query().Get("port"))
+		host := r.URL.Query().Get("host")
+		if host == "" || host == "0.0.0.0" {
+			host = "127.0.0.1"
+		}
+		var known map[string]any
+		if port > 0 && port < 65536 && net.ParseIP(host) != nil {
+			a, u := knownHostState(id, host, port)
+			known = map[string]any{"app": a, "user": u, "name": khName(host, port), "userFile": userKnownHosts()}
+		}
 		writeJSON(w, 200, map[string]any{"ok": true, "user": c.User, "hasPassword": c.Pass != "", "when": c.When,
-			"ssh": ssh != "", "terminal": terminalName()})
+			"ssh": ssh != "", "terminal": terminalName(), "known": known})
 		return
 	}
 	var c struct {
@@ -154,6 +164,7 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 		GuestPort int    `json:"guestPort"`
 		Remember  bool   `json:"remember"`
 		Forget    bool   `json:"forget"`
+		ForgetKey bool   `json:"forgetHostKey"`
 		DryRun    bool   `json:"dryRun"`
 	}
 	if !readJSON(w, r, &c) {
@@ -171,6 +182,25 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 		delete(creds, id)
 		_ = saveCreds(creds)
 		writeJSON(w, 200, map[string]any{"ok": true})
+		return
+	}
+	if c.ForgetKey {
+		host := strings.TrimSpace(c.Host)
+		if host == "" || host == "0.0.0.0" {
+			host = "127.0.0.1"
+		}
+		if net.ParseIP(host) == nil || c.Port < 1 || c.Port > 65535 {
+			errJSON(w, errBadRequest, nil)
+			return
+		}
+		a, u, err := forgetHostKey(id, host, c.Port)
+		if err != nil {
+			errJSON(w, fmt.Errorf("no se pudo borrar la huella guardada: %w", err), nil)
+			return
+		}
+		name := khName(host, c.Port)
+		writeJSON(w, 200, map[string]any{"ok": true, "app": a, "user": u,
+			"cmd": fmt.Sprintf("ssh-keygen -R \"%s\"", name)})
 		return
 	}
 	user := strings.TrimSpace(c.User)
@@ -247,7 +277,7 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 	}
 	clip := pass != "" && token == ""
 	exe, _ := os.Executable()
-	kh := filepath.Join(sshDir(), "known_hosts_"+id[:8])
+	kh := appKnownHosts(id)
 	title := "SSH · " + vm.Name
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "$Host.UI.RawUI.WindowTitle = %s\n", psq(title))
@@ -261,8 +291,21 @@ func handleSSH(w http.ResponseWriter, r *http.Request) {
 	if pass == "" {
 		sb.WriteString("Write-Host 'Escribe la contraseña cuando te la pida.' -ForegroundColor Yellow\n")
 	}
-	fmt.Fprintf(&sb, "& %s -p %d -o %s -o 'StrictHostKeyChecking=accept-new' -o 'ConnectTimeout=10' %s\n",
+	sshLine := fmt.Sprintf("& %s -p %d -o %s -o 'StrictHostKeyChecking=accept-new' -o 'ConnectTimeout=10' %s\n",
 		psq(ssh), c.Port, psq("UserKnownHostsFile="+kh), psq(user+"@"+host))
+	sb.WriteString(sshLine)
+	// Si la máquina ha cambiado de claves, ssh se niega a conectar (código 255). Se ofrece
+	// borrar la huella guardada y volver a intentarlo sin salir de la terminal.
+	fmt.Fprintf(&sb, "if ($LASTEXITCODE -eq 255 -and (Test-Path -LiteralPath %s)) {\n", psq(kh))
+	sb.WriteString("  Write-Host ''\n")
+	sb.WriteString("  Write-Host 'Si arriba pone «REMOTE HOST IDENTIFICATION HAS CHANGED», la huella del servidor no coincide con la guardada.' -ForegroundColor Yellow\n")
+	sb.WriteString("  Write-Host 'Es normal si has reinstalado o clonado la máquina o le has regenerado las claves SSH. Si no sabes por qué ha cambiado, no la borres.' -ForegroundColor Yellow\n")
+	sb.WriteString("  $r = Read-Host '¿Borrar la huella guardada y volver a conectar? (s/N)'\n")
+	sb.WriteString("  if ($r -match '^[sS]') {\n")
+	fmt.Fprintf(&sb, "    Move-Item -Force -LiteralPath %s -Destination %s\n", psq(kh), psq(kh+".old"))
+	sb.WriteString("    Write-Host 'Huella borrada. La nueva se guardará al conectar.' -ForegroundColor Cyan\n")
+	sb.WriteString("    " + sshLine)
+	sb.WriteString("  }\n}\n")
 	if token != "" {
 		fmt.Fprintf(&sb, "Remove-Item -ErrorAction SilentlyContinue %s\n", psq(token))
 		sb.WriteString("Remove-Item Env:SSH_ASKPASS, Env:SSH_ASKPASS_REQUIRE, Env:DISPLAY, Env:MAPAVBOX_ASKPASS -ErrorAction SilentlyContinue\n")

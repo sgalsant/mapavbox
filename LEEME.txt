@@ -1,4 +1,4 @@
-MapaVBox 4.3 — Mapa de red de VirtualBox
+MapaVBox 4.4 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,17 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.4
+- SSH: cuando la máquina cambia de claves (reinstalada, clonada o con las
+  claves regeneradas), ssh se niega a conectar porque la huella guardada ya
+  no coincide. Ahora:
+  · En la propia terminal, si la conexión falla así, pregunta si se quiere
+    borrar la huella guardada y vuelve a conectar sin salir.
+  · En la ventana «SSH a …» aparece el enlace «bórrala» cuando hay una
+    huella guardada. Borra la de MapaVBox y también la de
+    %USERPROFILE%\.ssh\known_hosts si se conectó a mano con ssh (deja una
+    copia en known_hosts.old). Equivale a: ssh-keygen -R "[127.0.0.1]:puerto"
 
 Novedades 4.3
 - Los paneles izquierdo (máquinas y mapas) y derecho (detalles) se pueden

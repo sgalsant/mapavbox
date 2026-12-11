@@ -154,10 +154,11 @@ $("#insp").addEventListener("change", e=>{ if (!fwdDraft || !e.target.closest("#
 async function openSSH(uuid, idx){
   const vm = data.vms.find(v=>v.uuid===uuid); if (!vm) return;
   const f = vm.forwards[idx];
-  const info = await apiSafe("/api/ssh?uuid="+uuid);
+  const host = (f.hostIP && f.hostIP!=="0.0.0.0") ? f.hostIP : "127.0.0.1";
+  const info = await apiSafe(`/api/ssh?uuid=${uuid}&host=${encodeURIComponent(host)}&port=${f.hostPort}`);
   if (!info.ok){ toast(info.error, true); return; }
   if (!info.ssh){ toast("No está instalado el cliente SSH de Windows: Configuración → Aplicaciones → Características opcionales → «Cliente OpenSSH»", true); return; }
-  const host = (f.hostIP && f.hostIP!=="0.0.0.0") ? f.hostIP : "127.0.0.1";
+  const kn = info.known, hasKey = kn && (kn.app || kn.user>0);
   const md = openModal("sshModal", `<form class="body" id="sshForm" autocomplete="off">
     <h3 style="margin:0 0 4px;display:flex;gap:8px;align-items:center">${I("terminal")}SSH a «${esc(vm.name)}»</h3>
     <div class="sub" style="margin-bottom:12px"><span class="mono">${esc(host)}:${f.hostPort}</span> → puerto ${f.guestPort} de la máquina · se abrirá en ${esc(info.terminal)}</div>
@@ -167,6 +168,7 @@ async function openSSH(uuid, idx){
       <span style="display:flex;gap:6px"><input type="password" id="sshPass" placeholder="${info.hasPassword?"(guardada: déjala vacía para usarla)":""}" style="flex:1;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-weight:400"><button type="button" class="btn ico" id="sshEye" title="Mostrar u ocultar">${I("eye")}</button></span></label>
     <label class="ck" style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="sshRem" checked> Recordar usuario y contraseña para esta máquina</label>
     <div class="hint">La contraseña se guarda cifrada para tu usuario de Windows${info.when?` · último acceso ${esc(fmtWhen(info.when))}`:""}.${info.hasPassword||info.user?' <a href="#" id="sshForget">Olvidar datos guardados</a>':""}</div>
+    ${hasKey?`<div class="hint" id="sshKeyRow" style="display:flex;gap:6px;align-items:flex-start">${I("key")}<span>Hay una huella guardada de este servidor. Si al conectar avisa de que ha cambiado (<i>REMOTE HOST IDENTIFICATION HAS CHANGED</i>), <a href="#" id="sshKey">bórrala</a> y vuelve a conectar.</span></div>`:""}
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn" id="sshNo">Cancelar</button><button type="submit" class="btn pri" id="sshGo">Conectar</button></div>
   </form>`, 'style="max-width:460px"');
   if (!md) return;
@@ -175,6 +177,7 @@ async function openSSH(uuid, idx){
   m.addEventListener("click", async e=>{
     if (e.target.id==="sshNo") close();
     else if (e.target.id==="sshEye"){ const p=$("#sshPass"); p.type = p.type==="password"?"text":"password"; }
+    else if (e.target.id==="sshKey"){ e.preventDefault(); forgetHostKey(uuid, host, f.hostPort, kn); }
     else if (e.target.id==="sshForget"){ e.preventDefault(); await api("/api/ssh",{uuid, forget:true}); toast("Datos SSH olvidados"); close(); }
   });
   $("#sshForm").onsubmit = async e=>{
@@ -191,3 +194,19 @@ async function openSSH(uuid, idx){
 }
 $("#insp").addEventListener("click", e=>{ const b=e.target.closest("[data-ssh]"); if (b){ const [u,i]=b.dataset.ssh.split("|"); openSSH(u, +i); } });
 $("#insp").addEventListener("click", e=>{ const b=e.target.closest("[data-web]"); if (b && !b.disabled){ const [u,i]=b.dataset.web.split("|"); openWeb(u, +i); } });
+
+// Borra la huella guardada del servidor SSH (lo mismo que «ssh-keygen -R»): la de MapaVBox y,
+// si el alumno conectó a mano con ssh, la de su known_hosts.
+async function forgetHostKey(uuid, host, port, kn){
+  const where = [kn.app ? "la que guarda MapaVBox para esta máquina" : "", kn.user>0 ? `la de tu archivo ${kn.userFile} (queda una copia en known_hosts.old)` : ""].filter(Boolean).join(" y ");
+  if (!await askConfirm(`La huella identifica al servidor SSH. Cambia cuando la máquina se reinstala, se clona o se le regeneran las claves, y entonces ssh se niega a conectar para protegerte de una suplantación.
+
+Se borrará ${where}. En la próxima conexión se guardará la nueva.
+
+Bórrala solo si sabes por qué ha cambiado.`, {title:`¿Borrar la huella de ${kn.name}?`, ok:"Borrar la huella", danger:true})) return;
+  const j = await apiSafe("/api/ssh", {uuid, host, port, forgetHostKey:true});
+  if (!j.ok){ toast(j.error, true); return; }
+  logCommands({commands:[{cmd:j.cmd, ok:true, output:""}]});
+  const r = $("#sshKeyRow"); if (r) r.remove();
+  toast(j.app||j.user ? "Huella borrada: al conectar se guardará la nueva" : "No había ninguna huella guardada");
+}

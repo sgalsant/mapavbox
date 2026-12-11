@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base64"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -228,5 +231,43 @@ func TestMCPDispatch(t *testing.T) {
 	e := mcpDispatch(rpcReq{ID: []byte("3"), Method: "nada"}, "read").(map[string]any)
 	if e["error"] == nil {
 		t.Fatal("método desconocido debe dar error")
+	}
+}
+
+func TestKnownHosts(t *testing.T) {
+	salt := []byte("0123456789abcdef0123")
+	m := hmac.New(sha1.New, salt)
+	m.Write([]byte("[127.0.0.1]:2222"))
+	hashed := "|1|" + base64.StdEncoding.EncodeToString(salt) + "|" + base64.StdEncoding.EncodeToString(m.Sum(nil))
+	in := "# comentario\n[127.0.0.1]:2222 ssh-ed25519 AAAA1\n" + hashed + " ssh-rsa AAAA2\n[127.0.0.1]:2223 ssh-ed25519 AAAA3\n127.0.0.1 ssh-ed25519 AAAA4\nfoo,[127.0.0.1]:2222 ssh-rsa AAAA5\n@revoked [127.0.0.1]:2222 ssh-rsa AAAA6\n"
+	keep, n := khFilter([]byte(in), khName("127.0.0.1", 2222))
+	want := "# comentario\n[127.0.0.1]:2223 ssh-ed25519 AAAA3\n127.0.0.1 ssh-ed25519 AAAA4\n@revoked [127.0.0.1]:2222 ssh-rsa AAAA6\n"
+	if n != 3 || string(keep) != want {
+		t.Fatalf("n=%d\n%s", n, keep)
+	}
+	if khName("10.0.0.1", 22) != "10.0.0.1" {
+		t.Fatal("puerto 22")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("MAPAVBOX_MAPAS", filepath.Join(home, "app", "mapas.json"))
+	id := "abcdef12-0000-0000-0000-000000000000"
+	_ = os.MkdirAll(sshDir(), 0o700)
+	_ = os.MkdirAll(filepath.Join(home, ".ssh"), 0o700)
+	_ = os.WriteFile(appKnownHosts(id), []byte("[127.0.0.1]:2222 ssh-ed25519 X\n"), 0o600)
+	_ = os.WriteFile(userKnownHosts(), []byte(in), 0o600)
+	if a, u := knownHostState(id, "127.0.0.1", 2222); !a || u != 3 {
+		t.Fatal("estado", a, u)
+	}
+	a, u, err := forgetHostKey(id, "127.0.0.1", 2222)
+	if err != nil || !a || u != 3 || fileExists(appKnownHosts(id)) || !fileExists(appKnownHosts(id)+".old") {
+		t.Fatal("borrar", a, u, err)
+	}
+	if b, _ := os.ReadFile(userKnownHosts()); string(b) != want {
+		t.Fatal("usuario", string(b))
+	}
+	if b, _ := os.ReadFile(userKnownHosts() + ".old"); string(b) != in {
+		t.Fatal("copia")
 	}
 }
