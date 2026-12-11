@@ -152,6 +152,7 @@ function svgContent(exp){
          (grab ? `<rect x="${lx-w/2-3}" y="${ly-13}" width="${w+6}" height="26" rx="13" fill="${col}" fill-opacity=".14"/>` : "")+
          `<rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id||grab?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id||grab?2.4:1.3}"/>`+
          (grab ? `<g fill="${col}">${[0,1,2].map(r=>[0,1].map(c=>`<circle cx="${lx-w/2+8+c*4}" cy="${ly-4+r*4}" r="1.3"/>`).join("")).join("")}</g>` : "")+
+         (typeof capOf==="function" && capOf(e.vm.uuid, e.nic.slot) && !exp ? `<circle class="recmap" cx="${lx+w/2-2}" cy="${ly-9}" r="5" fill="#DC2626" stroke="#fff" stroke-width="1.5"><title>Capturando el tráfico de este adaptador</title></circle>` : "")+
          `<text x="${lx+(grab?6:0)}" y="${ly+4}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="#0F172A"${grab?' font-weight="700"':""}>${esc(txt)}</text></g>`;
   }
   for (const n of nodes){

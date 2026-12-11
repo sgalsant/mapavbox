@@ -53,6 +53,7 @@ function vmPanel(vm){
   if (live && !vm.guestInfo) h += `<div class="note">No veo sus IPs: instala las <b>Guest Additions</b> en la máquina para que aparezcan.</div>`;
   if (vw.length) h += `<div class="sect">Avisos</div>` + vw.map(w=>`<div class="rv" style="cursor:default"><span class="lvl ${w.level}">${w.level==="info"?"i":"!"}</span><div class="tx">${esc(w.text)}</div></div>`).join("");
   h += fwdSection(vm);
+  if (typeof capFilesSection==="function") h += capFilesSection(vm);
   h += snapSection(vm);
   h += hwSection(vm);
   h += `<div class="sect">Tarjetas de red (${act.length})</div>`;
@@ -77,6 +78,7 @@ function nicCard(vm, n, isNew){
     h += `<dt>MAC</dt><dd class="mono">${fmtMAC(n.mac)}</dd><dt>Modelo</dt><dd>${esc((NIC_MODELS.find(m=>m[0]===n.nicType)||[0,n.nicType||"—"])[1])}</dd>`;
     h += `<dt>Cable</dt><dd>${n.cable?"Conectado":'<b style="color:var(--warn)">Desconectado</b>'}</dd></dl>`;
   }
+  if (!isNew && !ed && typeof capRow==="function") h += capRow(vm, n.slot);
   if (ed && !isNew && selEdge===vm.uuid+":"+n.slot) h += `<div class="hint" style="margin:0 12px 6px 16px">Conexión seleccionada en el mapa: pulsa <kbd>Supr</kbd> para quitarla.</div>`;
   if (ed) h += editForm(vm, n, isNew);
   return h + `</div>`;

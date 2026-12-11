@@ -178,6 +178,7 @@ def main(a):
             print(f'nic{i}="{n["type"]}"')
             if n["type"] == "none": continue
             print(f'nictype{i}="{n["nictype"]}"\nnicspeed{i}="0"\nmacaddress{i}="{n["mac"]}"\ncableconnected{i}="{n["cable"]}"')
+            print(f'nictrace{i}="{n.get("trace","off")}"' + (f'\nnictracefile{i}="{n["tracefile"]}"' if n.get("tracefile") else ""))
             key = {"intnet": "intnet", "bridged": "bridgeadapter", "hostonly": "hostonlyadapter", "natnetwork": "nat-network"}.get(n["type"])
             if key: print(f'{key}{i}="{n["net"]}"')
             if n["type"] == "nat":
@@ -238,6 +239,8 @@ def main(a):
             elif k in ("intnet", "bridgeadapter", "hostonlyadapter", "nat-network"): n["net"] = val
             elif k == "nictype": n["nictype"] = val
             elif k == "cableconnected": n["cable"] = val
+            elif k == "nictrace": n["trace"] = val
+            elif k == "nictracefile": n["tracefile"] = val
             elif k == "macaddress": n["mac"] = val if val != "auto" else "080027" + "".join(random.choice("0123456789ABCDEF") for _ in range(6))
             else: print("bad opt " + k, file=sys.stderr); sys.exit(1)
         save(s); return
@@ -245,6 +248,8 @@ def main(a):
         v = find(s, a[1])
         if v["state"] not in ("poweroff", "aborted", "saved"):
             print("VBoxManage: error: The machine is already locked", file=sys.stderr); sys.exit(1)
+        for n in v["nics"].values():
+            if n.get("trace") == "on": pcap_start(n)
         v["state"] = "running"; save(s); print(f'Waiting for VM "{v["name"]}" to power on...\nVM "{v["name"]}" has been successfully started.'); return
     if a[0] == "discardstate":
         v = find(s, a[1]); v["state"] = "poweroff"; save(s); return
@@ -265,6 +270,13 @@ def main(a):
         if d[k+1] == "delete": nn["rules"] = [r for r in nn.get("rules", []) if r.split(":")[0] != d[k+2]]
         else: nn.setdefault("rules", []).append(d[k+1])
         save(s); return
+    if a[0] == "controlvm" and re.match(r"nictrace(file)?\d+$", a[2]):
+        v = find(s, a[1]); m = re.match(r"nictrace(file)?(\d+)$", a[2]); n = v["nics"][m.group(2)]
+        if m.group(1): n["tracefile"] = a[3]
+        else:
+            n["trace"] = a[3]
+            if a[3] == "on": pcap_start(n)
+        save(s); return
     if a[0] == "controlvm":
         v = find(s, a[1])
         m = re.match(r"(nic|setlinkstate)(\d+)$", a[2]); n = v["nics"][m.group(2)]
@@ -278,5 +290,11 @@ def main(a):
         s["natnets"].append({"name": d["--netname"], "cidr": d["--network"], "dhcp": d.get("--dhcp") == "on"})
         save(s); return
     print("VBoxManage: unknown " + " ".join(a), file=sys.stderr); sys.exit(1)
+
+def pcap_start(n):
+    # VirtualBox crea el .pcap con su cabecera global al activar la captura
+    if n.get("tracefile"):
+        import struct
+        with open(n["tracefile"], "wb") as fh: fh.write(struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1))
 
 main(sys.argv[1:])

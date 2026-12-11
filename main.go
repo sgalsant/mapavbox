@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-const version = "3.9"
+const version = "4.0"
 
 func main() {
 	if tok := os.Getenv("MAPAVBOX_ASKPASS"); tok != "" && len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
@@ -43,6 +43,7 @@ func main() {
 	printBanner()
 	startSampler()
 	startWatcher()
+	go cleanupCaptures()
 
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

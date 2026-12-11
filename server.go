@@ -101,6 +101,7 @@ func routes() *http.ServeMux {
 		"/api/search":   handleSearch,
 		"/api/events":   handleEvents,
 		"/api/mcp":      handleMCPConfig,
+		"/api/capture":  handleCapture,
 	}
 	for path, h := range api {
 		mux.HandleFunc(path, h)

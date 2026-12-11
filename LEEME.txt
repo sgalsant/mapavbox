@@ -1,4 +1,4 @@
-MapaVBox 3.9 — Mapa de red de VirtualBox
+MapaVBox 4.0 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,22 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.0
+- Capturar tráfico: botón «Capturar tráfico» en cada tarjeta de red del
+  panel. VirtualBox guarda en un archivo .pcap cada paquete de esa tarjeta
+  (opción nictrace), con un tamaño máximo a elegir (10 MB a 1 GB, 50 MB por
+  defecto): al llegar a él la captura se para sola. También se para al
+  apagar la máquina, y con «Parar». Con la máquina apagada, empieza a grabar
+  al encenderla (se ve el DHCP del arranque).
+- «Wireshark en vivo»: si Wireshark está instalado, se abre y va mostrando
+  los paquetes mientras se capturan (MapaVBox le pasa el archivo según
+  crece). Las capturas terminadas se abren con «Abrir en Wireshark».
+- Mientras se graba, la tarjeta muestra el tamaño y la etiqueta del enlace
+  en el mapa lleva un punto rojo. Las capturas se guardan en la carpeta
+  «capturas» de MapaVBox (botón para abrirla).
+- Si MapaVBox se cierra con una captura activa, al volver a abrirlo la
+  desactiva (máquina apagada) o la sigue vigilando (encendida).
 
 Novedades 3.9
 - Servidor MCP para asistentes de IA (Claude Desktop, Claude Code u otro

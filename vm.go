@@ -30,6 +30,8 @@ type NIC struct {
 	GuestIP     string `json:"guestIP,omitempty"`
 	GuestMask   string `json:"guestMask,omitempty"`
 	GuestStatus string `json:"guestStatus,omitempty"`
+	Trace       bool   `json:"trace,omitempty"`     // captura de tráfico activada (nictrace)
+	TraceFile   string `json:"traceFile,omitempty"` // archivo .pcap de esa captura
 }
 
 type VM struct {
@@ -172,6 +174,8 @@ func vmInfo(uuid string) (VM, error) {
 			MAC:     mac,
 			Cable:   m[fmt.Sprintf("cableconnected%d", i)] != "off",
 		}
+		nic.Trace = m[fmt.Sprintf("nictrace%d", i)] == "on"
+		nic.TraceFile = m[fmt.Sprintf("nictracefile%d", i)]
 		nic.Network = netKeyFor(m, typ, i)
 		vm.NICs = append(vm.NICs, nic)
 	}

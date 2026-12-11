@@ -21,6 +21,7 @@ Es un único `.exe` para Windows, sin instalación ni dependencias, que funciona
 | **Configurar la red** | Añadir, cambiar y quitar tarjetas (Supr sobre un enlace); arrastrar el «+» de una máquina hasta una red para conectarla; tarjetas sin conectar visibles y arrastrables; crear Redes NAT; servidor DHCP de VirtualBox en redes internas. Deshacer con Ctrl+Z. |
 | **Revisión** | Detecta errores típicos: MAC repetidas al clonar, redes internas con nombres casi iguales («LAN»/«lan»), cables desconectados, IP repetidas o en subredes distintas, 169.254.x.x (sin DHCP)… |
 | **Reenvío de puertos** | Crear y quitar reglas (SSH, HTTP, HTTPS, RDP, FTP, DNS u otras), en NAT y en Redes NAT. Sugiere un puerto libre del PC y comprueba que no lo use otra máquina, otro programa ni una reserva de Windows (Hyper-V, WSL, Docker). |
+| **Capturar tráfico** | Graba en `.pcap` (con tamaño máximo) los paquetes de una tarjeta y los muestra en vivo en Wireshark. |
 | **SSH y web** | Botones «>_ SSH» y «↗ WEB» en la caja de cada máquina: abren la sesión SSH en Windows Terminal o la web reenviada en el navegador. |
 | **Máquinas** | Encender, apagar, pausar, guardar estado (también con clic derecho); cambiar nombre, descripción, procesadores y memoria; instantáneas; clonar (enlazado o completo, con MAC nuevas); importar `.ova`; quitar o borrar. |
 | **Prácticas** | El profesor guarda un enunciado desde su mapa; el alumno lo carga y ve qué está bien y qué no (✔/✘ con pistas). Informe imprimible de la práctica. |
