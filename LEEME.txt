@@ -1,4 +1,4 @@
-MapaVBox 4.0 — Mapa de red de VirtualBox
+MapaVBox 4.1 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,17 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.1
+- Al capturar el tráfico de una tarjeta en red interna, Red NAT, puente o
+  solo-anfitrión, el diálogo explica que VirtualBox actúa como un switch
+  (la tarjeta solo ve sus paquetes y los de difusión) y pregunta si se
+  quiere el modo promiscuo para ver también lo que se dicen las demás
+  máquinas: «Denegar», «Permitir máquinas virtuales» o «Permitir todo»
+  (con aviso de que muchas tarjetas Wi-Fi no lo admiten en modo puente).
+  Por defecto vuelve al modo anterior al parar la captura. En NAT no se
+  pregunta (no hay otras máquinas). El panel muestra «Promiscuo» cuando la
+  tarjeta no está en «Denegar».
 
 Novedades 4.0
 - Capturar tráfico: botón «Capturar tráfico» en cada tarjeta de red del

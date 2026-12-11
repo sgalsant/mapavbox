@@ -32,6 +32,7 @@ type NIC struct {
 	GuestStatus string `json:"guestStatus,omitempty"`
 	Trace       bool   `json:"trace,omitempty"`     // captura de tráfico activada (nictrace)
 	TraceFile   string `json:"traceFile,omitempty"` // archivo .pcap de esa captura
+	Promisc     string `json:"promisc,omitempty"`   // modo promiscuo: deny | allow-vms | allow-all
 }
 
 type VM struct {
@@ -176,6 +177,7 @@ func vmInfo(uuid string) (VM, error) {
 		}
 		nic.Trace = m[fmt.Sprintf("nictrace%d", i)] == "on"
 		nic.TraceFile = m[fmt.Sprintf("nictracefile%d", i)]
+		nic.Promisc = m[fmt.Sprintf("nicpromisc%d", i)]
 		nic.Network = netKeyFor(m, typ, i)
 		vm.NICs = append(vm.NICs, nic)
 	}

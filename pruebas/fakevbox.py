@@ -178,6 +178,7 @@ def main(a):
             print(f'nic{i}="{n["type"]}"')
             if n["type"] == "none": continue
             print(f'nictype{i}="{n["nictype"]}"\nnicspeed{i}="0"\nmacaddress{i}="{n["mac"]}"\ncableconnected{i}="{n["cable"]}"')
+            print(f'nicpromisc{i}="{n.get("promisc","deny")}"')
             print(f'nictrace{i}="{n.get("trace","off")}"' + (f'\nnictracefile{i}="{n["tracefile"]}"' if n.get("tracefile") else ""))
             key = {"intnet": "intnet", "bridged": "bridgeadapter", "hostonly": "hostonlyadapter", "natnetwork": "nat-network"}.get(n["type"])
             if key: print(f'{key}{i}="{n["net"]}"')
@@ -240,6 +241,7 @@ def main(a):
             elif k == "nictype": n["nictype"] = val
             elif k == "cableconnected": n["cable"] = val
             elif k == "nictrace": n["trace"] = val
+            elif k == "nicpromisc": n["promisc"] = val
             elif k == "nictracefile": n["tracefile"] = val
             elif k == "macaddress": n["mac"] = val if val != "auto" else "080027" + "".join(random.choice("0123456789ABCDEF") for _ in range(6))
             else: print("bad opt " + k, file=sys.stderr); sys.exit(1)
@@ -270,6 +272,8 @@ def main(a):
         if d[k+1] == "delete": nn["rules"] = [r for r in nn.get("rules", []) if r.split(":")[0] != d[k+2]]
         else: nn.setdefault("rules", []).append(d[k+1])
         save(s); return
+    if a[0] == "controlvm" and re.match(r"nicpromisc\d+$", a[2]):
+        v = find(s, a[1]); v["nics"][a[2][10:]]["promisc"] = a[3]; save(s); return
     if a[0] == "controlvm" and re.match(r"nictrace(file)?\d+$", a[2]):
         v = find(s, a[1]); m = re.match(r"nictrace(file)?(\d+)$", a[2]); n = v["nics"][m.group(2)]
         if m.group(1): n["tracefile"] = a[3]

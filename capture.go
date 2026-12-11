@@ -33,7 +33,17 @@ type capture struct {
 	MaxBytes int64     `json:"maxBytes"`
 	Size     int64     `json:"size"`
 	Started  time.Time `json:"started"`
-	SeenLive bool      `json:"seenLive"` // la máquina ha estado encendida durante la captura
+	SeenLive bool      `json:"seenLive"`          // la máquina ha estado encendida durante la captura
+	Restore  string    `json:"restore,omitempty"` // modo promiscuo al que volver al parar ("" = no tocar)
+}
+
+var promiscModes = map[string]bool{"deny": true, "allow-vms": true, "allow-all": true}
+
+func promiscPlan(vm VM, slot int, mode string) []string {
+	if isLive(vm.State) {
+		return []string{"controlvm", vm.UUID, fmt.Sprintf("nicpromisc%d", slot), mode}
+	}
+	return []string{"modifyvm", vm.UUID, fmt.Sprintf("--nicpromisc%d", slot), mode}
 }
 
 var (
@@ -151,8 +161,11 @@ func handleCapture(w http.ResponseWriter, r *http.Request) {
 		UUID   string `json:"uuid"`
 		Slot   int    `json:"slot"`
 		MaxMB  int    `json:"maxMB"`
-		File   string `json:"file"`
-		DryRun bool   `json:"dryRun"`
+		// Modo promiscuo durante la captura ("" = no cambiarlo) y si se vuelve al anterior al parar
+		Promisc        string `json:"promisc"`
+		RestorePromisc bool   `json:"restorePromisc"`
+		File           string `json:"file"`
+		DryRun         bool   `json:"dryRun"`
 	}
 	if !readJSON(w, r, &c) {
 		return
@@ -235,26 +248,43 @@ func handleCapture(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		var plan [][]string
+		restore := ""
+		if c.Promisc != "" {
+			if !promiscModes[c.Promisc] {
+				errJSON(w, errors.New("modo promiscuo no válido"), nil)
+				return
+			}
+			cur := nic.Promisc
+			if cur == "" {
+				cur = "deny"
+			}
+			if c.Promisc != cur {
+				plan = append(plan, promiscPlan(vm, c.Slot, c.Promisc))
+				if c.RestorePromisc {
+					restore = cur
+				}
+			}
+		}
 		if isLive(vm.State) {
-			plan = [][]string{
-				{"controlvm", vm.UUID, fmt.Sprintf("nictracefile%d", c.Slot), file},
-				{"controlvm", vm.UUID, fmt.Sprintf("nictrace%d", c.Slot), "on"}}
+			plan = append(plan,
+				[]string{"controlvm", vm.UUID, fmt.Sprintf("nictracefile%d", c.Slot), file},
+				[]string{"controlvm", vm.UUID, fmt.Sprintf("nictrace%d", c.Slot), "on"})
 		} else {
-			plan = [][]string{{"modifyvm", vm.UUID, fmt.Sprintf("--nictrace%d", c.Slot), "on", fmt.Sprintf("--nictracefile%d", c.Slot), file}}
+			plan = append(plan, []string{"modifyvm", vm.UUID, fmt.Sprintf("--nictrace%d", c.Slot), "on", fmt.Sprintf("--nictracefile%d", c.Slot), file})
 		}
 		modMu.Lock()
 		okRun := runPlanResult(w, plan, vm, fmt.Sprintf("Captura de tráfico · adaptador %d", c.Slot), c.DryRun)
 		modMu.Unlock()
 		if okRun && !c.DryRun {
 			capMu.Lock()
-			captures[key] = &capture{UUID: vm.UUID, VMName: vm.Name, Slot: c.Slot, File: file, MaxBytes: int64(mb) << 20, Started: time.Now(), SeenLive: isLive(vm.State)}
+			captures[key] = &capture{UUID: vm.UUID, VMName: vm.Name, Slot: c.Slot, File: file, MaxBytes: int64(mb) << 20, Started: time.Now(), SeenLive: isLive(vm.State), Restore: restore}
 			capMu.Unlock()
 			startCaptureMonitor()
 			broadcastCaptures()
 		}
 	case "stop":
 		capMu.Lock()
-		_, active := captures[key]
+		cur, active := captures[key]
 		capMu.Unlock()
 		if !active && !c.DryRun {
 			// también sirve para apagar una captura que quedó activada en la configuración
@@ -270,7 +300,11 @@ func handleCapture(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		modMu.Lock()
-		okRun := runPlanResult(w, traceOffPlan(vm, c.Slot), vm, fmt.Sprintf("Parar captura · adaptador %d", c.Slot), c.DryRun)
+		plan := traceOffPlan(vm, c.Slot)
+		if active && cur.Restore != "" {
+			plan = append(plan, promiscPlan(vm, c.Slot, cur.Restore))
+		}
+		okRun := runPlanResult(w, plan, vm, fmt.Sprintf("Parar captura · adaptador %d", c.Slot), c.DryRun)
 		modMu.Unlock()
 		if okRun && !c.DryRun {
 			capMu.Lock()
@@ -287,8 +321,12 @@ func handleCapture(w http.ResponseWriter, r *http.Request) {
 func stopCapture(c *capture, reason string) {
 	vm, err := vmInfo(c.UUID)
 	if err == nil {
+		plan := traceOffPlan(vm, c.Slot)
+		if c.Restore != "" {
+			plan = append(plan, promiscPlan(vm, c.Slot, c.Restore))
+		}
 		modMu.Lock()
-		for _, a := range traceOffPlan(vm, c.Slot) {
+		for _, a := range plan {
 			_, _ = vbox(a...)
 		}
 		modMu.Unlock()

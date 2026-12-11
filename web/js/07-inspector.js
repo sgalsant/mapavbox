@@ -76,7 +76,9 @@ function nicCard(vm, n, isNew){
     if (n.type==="nat") h += `<dt>Red</dt><dd>Privada de esta tarjeta</dd>`;
     h += `<dt>IP</dt><dd class="mono">${n.guestIP? esc(n.guestIP)+(n.guestMask?" / "+esc(n.guestMask):"") : '<span style="color:var(--mute)">'+(isLive(vm.state)?"desconocida":"—")+'</span>'}</dd>`;
     h += `<dt>MAC</dt><dd class="mono">${fmtMAC(n.mac)}</dd><dt>Modelo</dt><dd>${esc((NIC_MODELS.find(m=>m[0]===n.nicType)||[0,n.nicType||"—"])[1])}</dd>`;
-    h += `<dt>Cable</dt><dd>${n.cable?"Conectado":'<b style="color:var(--warn)">Desconectado</b>'}</dd></dl>`;
+    h += `<dt>Cable</dt><dd>${n.cable?"Conectado":'<b style="color:var(--warn)">Desconectado</b>'}</dd>`;
+    if (n.promisc && n.promisc!=="deny") h += `<dt>Promiscuo</dt><dd><b style="color:#B45309">${n.promisc==="allow-all"?"Permitir todo":"Permitir máquinas virtuales"}</b></dd>`;
+    h += `</dl>`;
   }
   if (!isNew && !ed && typeof capRow==="function") h += capRow(vm, n.slot);
   if (ed && !isNew && selEdge===vm.uuid+":"+n.slot) h += `<div class="hint" style="margin:0 12px 6px 16px">Conexión seleccionada en el mapa: pulsa <kbd>Supr</kbd> para quitarla.</div>`;
