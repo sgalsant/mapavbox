@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.1** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.2** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -41,7 +41,7 @@ Prueba de regresión en navegador (Linux, Playwright + VBoxManage simulado): `pr
 - `pick.go` (+`_windows`: GetOpenFileNameW / SHBrowseForFolderW en un hilo COM propio) + `25-examinar.js`: `pickPath()` y botones `browseBtn(id, kind, what, título)`; fuera de Windows usa el explorador propio (`/api/browse`).
 - `portfwd.go`: `/api/forward` suggest/check/startcheck (puerto del PC libre de verdad: reglas de todas las máquinas y Redes NAT, programas y reservas de Windows); `planFwd` lo usa para rechazar puertos ocupados.
 - Mapa automático: `autoSelection()`/`linger` en `01-core.js` mantienen 30 s (`LINGER_MS`) las recién apagadas; un temporizador en `18-arranque.js` actualiza la cuenta atrás (`data-linger`) y las retira.
-- Arrastre: `newNetSpot`/`overNewNet` (destino «Nueva red») en `08-lienzo.js`; `openNicDialog({typeFirst})` muestra primero los tipos (`.ntile`) y con `fixed` de una tarjeta conectada la cambia.
+- Arrastre: `overNewNet` (puntero sobre zona vacía → icono «Nueva red» bajo el cursor, `newNetSVG(at, ok)`) en `08-lienzo.js`; `openNicDialog({typeFirst})` muestra primero los tipos (`.ntile`) y con `fixed` de una tarjeta conectada la cambia.
 - `mcp.go` + `mcp_stdio.go` + `26-mcp.js`: MCP en `POST /mcp` (clave propia `mcpToken`, modo `mcp` en config.json: ""/read/write) y puente `-mcp` por stdio. Las herramientas llaman a los mismos manejadores de /api/ con `callHandler`; los cambios se anuncian por SSE (`type:"mcp"`).
 - `capture.go` + `27-captura.js`: captura con `nictrace`/`nictracefile` (modifyvm o controlvm) y, si se pide, `nicpromisc` (vuelve al modo anterior al parar: `capture.Restore`), vigilante de tamaño cada 250 ms y de apagado, `cleanupCaptures` al arrancar; «Wireshark en vivo» = `wireshark -k -i -` alimentado con `tailTo` del .pcap. Carpeta: `captureDir()` (o `MAPAVBOX_CAPTURAS`); Wireshark: `findWireshark()` (o `MAPAVBOX_WIRESHARK`).
 - `10-encendido.js`: `powerActions(vm)` es la única lista de acciones de encendido; la usan el panel y el menú contextual (`openVMMenu`, clic derecho en el mapa).

@@ -34,6 +34,7 @@ async def main():
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         a = await center(pg, f'[data-stub="{R}:3"] rect')
         await drag(pg, a, (330, 640)); await pg.wait_for_timeout(800)
+        await pg.click('[data-ntype="intnet"]'); await pg.wait_for_timeout(500)
         print("diálogo:", await pg.inner_text("#nicDlg h3"), "|", await pg.inner_text("#nicDlg .sub"))
         await pg.fill('#nicDlg [data-f="net"]', 'pruebas'); await pg.wait_for_timeout(700)
         print("preview:", await pg.inner_text("#ndPrev"))

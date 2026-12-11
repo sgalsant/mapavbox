@@ -17,6 +17,7 @@ async def main():
         # 1) soltar en vacío -> diálogo
         a = await center(pg, f'[data-port="vm:{W}"] circle')
         await drag(pg, a, (330, 620)); await pg.wait_for_timeout(900)
+        await pg.click('[data-ntype="intnet"]'); await pg.wait_for_timeout(500)
         print("titulo:", await pg.inner_text('#nicDlg h3'))
         print("preview:", await pg.inner_text('#ndPrev'))
         await pg.screenshot(path="/home/claude/test/dlg1.png")
