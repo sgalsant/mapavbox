@@ -1,4 +1,4 @@
-MapaVBox 3.7 — Mapa de red de VirtualBox
+MapaVBox 3.8 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,16 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 3.8
+- Al seleccionar una máquina, sus etiquetas «Adap. N» del mapa se resaltan
+  (con un asa de puntos): arrástralas a otra red para cambiar a qué se
+  conecta esa tarjeta. Esc cancela el arrastre.
+- Mientras se arrastra una conexión (desde una etiqueta, una tarjeta libre o
+  el «+») aparece abajo el destino «Nueva red». Al soltar allí se abre un
+  diálogo: primero eliges el tipo (red interna, Red NAT, NAT, puente o
+  solo-anfitrión) y luego la configuras (en red interna, una existente de la
+  lista o una nueva). Al cambiar una tarjeta se conservan su MAC y su modelo.
 
 Novedades 3.7
 - Mapa «Máquinas encendidas»: una máquina que se apaga ya no desaparece al

@@ -68,13 +68,35 @@ function targetAt(ev){
   const nEl = el && el.closest && el.closest("#vp [data-node]");
   return nEl ? nodeById.get(nEl.dataset.node) : null;
 }
+// «Nueva red»: destino temporal, abajo en el centro del lienzo, mientras se arrastra una conexión.
+function newNetSpot(){
+  const s = stageSize(); return {sx:s.w/2, sy:s.h-120, x:(s.w/2-view.x)/view.k, y:(s.h-120-view.y)/view.k};
+}
+function overNewNet(ev){
+  const r = $("#cv").getBoundingClientRect(), p = newNetSpot();
+  return Math.hypot(ev.clientX-r.left-p.sx, ev.clientY-r.top-p.sy) < 56;
+}
+function newNetSVG(state){ // state: "" | "ok" | "bad"
+  const p = newNetSpot(), k = 1/view.k, col = state==="ok" ? "#16A34A" : state==="bad" ? "#DC2626" : "#475569";
+  return `<g transform="translate(${p.x},${p.y}) scale(${k})" pointer-events="none">`+
+    `<circle r="${state?50:44}" fill="${state==="ok"?"#F0FDF4":state==="bad"?"#FEF2F2":"#FFFFFFEE"}" stroke="${col}" stroke-width="2.5" stroke-dasharray="7 5"/>`+
+    `<path d="M-11 -12h22M0 -23v22" stroke="${col}" stroke-width="3.5" stroke-linecap="round"/>`+
+    `<text y="14" text-anchor="middle" font-family="${FONT}" font-size="12.5" font-weight="700" fill="${col}">Nueva red</text>`+
+    `<text y="29" text-anchor="middle" font-family="${FONT}" font-size="10" fill="${col}">elige el tipo</text></g>`;
+}
 // ¿Qué haría soltar aquí? Devuelve {ok, text, changes[]} o null si no hay objetivo
-function wirePlan(d, t){
+function wirePlan(d, t, onNew){
   const NEW = {nicType:"82540EM", cable:true, newMac:false};
   const freeSlot = vm => (vm.nics||[]).find(x=>x.type==="none")?.slot;
   const canAdd = vm => !isOff(vm.state) ? "apágala primero" : !canWrite(vm) ? "es de solo lectura para tu usuario" : !freeSlot(vm) ? "no le quedan huecos libres" : "";
   const netOf = n => n.type==="nat" ? {type:"nat", network:""} : {type:n.type, network:n.name};
   const netLabel = n => n.type==="nat" ? "NAT (propia)" : `${T[n.type].label} «${n.name}»`;
+  if (onNew){ // soltar en «Nueva red»: diálogo para elegir tipo y red
+    const vm = d.kind==="connect" ? nodeById.get(d.id).vm : d.e.vm;
+    const why = d.kind==="connect" ? canAdd(vm) : !canWrite(vm) ? "es de solo lectura para tu usuario" : !(isOff(vm.state)||isLive(vm.state)) ? `está en estado «${stLabel(vm.state)}»` : "";
+    const what = d.kind==="connect" ? `una tarjeta nueva de «${vm.name}»` : `el adaptador ${d.e.nic.slot} de «${vm.name}»`;
+    return {ok:!why, newnet:true, vm, text: why ? `«${vm.name}»: ${why}` : `Suelta para conectar ${what} a una red nueva o a otra que elijas`};
+  }
   if (d.kind==="connect"){
     const vm = nodeById.get(d.id).vm, why = canAdd(vm);
     if (!t) return {ok:!why, empty:true, text: why ? `«${vm.name}»: ${why}` : `Suelta aquí para elegir a qué red conectar «${vm.name}»`};
@@ -114,21 +136,27 @@ function wireMove(ev){
   if (d.kind==="connect"){ const n=nodeById.get(d.id); from={x:pos[d.id].x+n.w/2, y:pos[d.id].y}; }
   else if (d.stub){ const p=pos[d.e.a], n=nodeById.get(d.e.a); from={x:p.x, y:p.y+n.h/2}; }
   else { const p=pos[d.e.a]; from={x:p.x, y:p.y}; }
-  const plan = wirePlan(d, t);
+  const onNew = overNewNet(ev), plan = wirePlan(d, onNew ? null : t, onNew);
   const col = !plan ? "#64748B" : plan.ok ? "#16A34A" : "#DC2626";
   let h = `<line x1="${from.x}" y1="${from.y}" x2="${w.x}" y2="${w.y}" stroke="${col}" stroke-width="3" stroke-dasharray="8 6" stroke-linecap="round"/><circle cx="${w.x}" cy="${w.y}" r="6" fill="${col}"/>`;
-  if (t && plan) { const p=pos[t.id]; h += `<rect x="${p.x-t.w/2-6}" y="${p.y-t.h/2-6}" width="${t.w+12}" height="${t.h+12}" rx="14" fill="none" stroke="${col}" stroke-width="3"/>`; }
+  h = newNetSVG(onNew ? (plan && plan.ok ? "ok" : "bad") : "") + h;
+  if (t && plan && !onNew) { const p=pos[t.id]; h += `<rect x="${p.x-t.w/2-6}" y="${p.y-t.h/2-6}" width="${t.w+12}" height="${t.h+12}" rx="14" fill="none" stroke="${col}" stroke-width="3"/>`; }
   $("#tmp").innerHTML = h;
   const hint = $("#dragHint");
   hint.style.display = "";
   hint.style.background = plan && !plan.ok ? "#B91C1CEE" : "#0F172AEE";
-  hint.textContent = plan ? plan.text : d.stub ? "Suelta sobre una red para conectar este adaptador · Esc para cancelar" : d.kind==="connect" ? "Suelta sobre una red para conectar · sobre otra máquina para unirlas · en vacío para crear una red interna nueva" : "Suelta sobre otra red para mover este adaptador · Esc para cancelar";
+  hint.textContent = plan ? plan.text + " · Esc cancela" : d.stub ? "Suelta sobre una red o en «Nueva red» para conectar este adaptador · Esc cancela" : d.kind==="connect" ? "Suelta sobre una red · sobre otra máquina para unirlas · en «Nueva red» para elegir el tipo · Esc cancela" : "Suelta sobre otra red o en «Nueva red» para cambiar este adaptador · Esc cancela";
 }
 function wireEnd(){ $("#tmp").innerHTML=""; $("#dragHint").style.display="none"; }
 async function wireDrop(d, ev){
-  const t = targetAt(ev), plan = wirePlan(d, t);
+  const onNew = overNewNet(ev), t = onNew ? null : targetAt(ev), plan = wirePlan(d, t, onNew);
   if (!plan) return;
   if (!plan.ok){ toast(plan.text, true); return; }
+  if (plan.newnet){
+    const p = newNetSpot();
+    openNicDialog({vms:[plan.vm], at:{x:p.x, y:p.y}, fixed: d.kind==="connect" ? null : [d.e.nic.slot], typeFirst:true});
+    return;
+  }
   if (plan.empty || plan.pair){
     const w = toWorld(ev), vms = plan.pair ? plan.vms : d.stub ? [d.e.vm] : [nodeById.get(d.id).vm];
     const at = plan.pair ? {x:(pos["vm:"+vms[0].uuid].x+pos["vm:"+vms[1].uuid].x)/2, y:(pos["vm:"+vms[0].uuid].y+pos["vm:"+vms[1].uuid].y)/2+90} : {x:w.x, y:w.y};

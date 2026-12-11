@@ -137,7 +137,9 @@ function svgContent(exp){
     // etiqueta cerca de la VM
     let txt = "Adap. "+e.nic.slot; if (showIPs && e.nic.guestIP) txt += " · " + e.nic.guestIP;
     if (!e.nic.cable) txt += " · sin cable";
-    const w = txt.length*6.7+14;
+    // Máquina seleccionada que se puede cambiar: sus etiquetas se resaltan como asas para arrastrar
+    const grab = !exp && sel===e.a && canWrite(e.vm) && (isOff(e.vm.state)||isLive(e.vm.state));
+    const w = txt.length*6.7+14+(grab?14:0);
     // posición a lo largo de la línea que no choque con otras etiquetas ni con las cajas
     const at = tt => e.par ? {x:(1-tt)*(1-tt)*s.x+2*(1-tt)*tt*cx+tt*tt*t.x, y:(1-tt)*(1-tt)*s.y+2*(1-tt)*tt*cy+tt*tt*t.y} : {x:s.x+(t.x-s.x)*tt, y:s.y+(t.y-s.y)*tt};
     const hits = (x,y) => placed.some(r=>Math.abs(r.x-x)<(r.w+w)/2+4 && Math.abs(r.y-y)<22) ||
@@ -145,8 +147,12 @@ function svgContent(exp){
     let best = at(0.28);
     for (const tt of [0.28,0.4,0.2,0.5,0.34,0.6,0.15,0.7]){ const q=at(tt); if (!hits(q.x,q.y)){ best=q; break; } }
     const lx=best.x, ly=best.y; placed.push({x:lx,y:ly,w});
-    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><title>Arrastra a otra red para cambiar a qué red va el adaptador ${e.nic.slot}</title><rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id?2.4:1.3}"/>`+
-         `<text x="${lx}" y="${ly+4}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="#0F172A">${esc(txt)}</text></g>`;
+    const cls = [isFresh(e.id)?"fresh":"", grab?"grab":""].join(" ").trim();
+    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}${cls?` class="${cls}"`:""}><title>Arrastra a otra red (o a «Nueva red») para cambiar a qué se conecta el adaptador ${e.nic.slot} · Esc cancela</title>`+
+         (grab ? `<rect x="${lx-w/2-3}" y="${ly-13}" width="${w+6}" height="26" rx="13" fill="${col}" fill-opacity=".14"/>` : "")+
+         `<rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id||grab?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id||grab?2.4:1.3}"/>`+
+         (grab ? `<g fill="${col}">${[0,1,2].map(r=>[0,1].map(c=>`<circle cx="${lx-w/2+8+c*4}" cy="${ly-4+r*4}" r="1.3"/>`).join("")).join("")}</g>` : "")+
+         `<text x="${lx+(grab?6:0)}" y="${ly+4}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="#0F172A"${grab?' font-weight="700"':""}>${esc(txt)}</text></g>`;
   }
   for (const n of nodes){
     const p=pos[n.id], x=p.x-n.w/2, y=p.y-n.h/2, isSel = sel===n.id, prob=nodeProblems(n.id);

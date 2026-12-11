@@ -56,6 +56,8 @@ function vmPanel(vm){
   h += snapSection(vm);
   h += hwSection(vm);
   h += `<div class="sect">Tarjetas de red (${act.length})</div>`;
+  if (act.length && canWrite(vm) && (isOff(vm.state)||isLive(vm.state)))
+    h += `<div class="hint" style="margin-top:0">En el mapa, sus etiquetas «Adap. N» están resaltadas: arrástralas a otra red (o a «Nueva red», que aparece al arrastrar) para cambiar la conexión. <kbd>Esc</kbd> cancela.</div>`;
   for (const n of act) h += nicCard(vm, n);
   if (editing && editing.isNew && editing.uuid===vm.uuid) h += nicCard(vm, {slot:editing.slot, type:"none"}, true);
   else h += `<button class="btn" id="addNic" ${off&&free.length&&!ro?"":"disabled"} title="${ro?"Solo lectura para tu usuario":!off?"Apaga la máquina para añadir tarjetas":!free.length?"No quedan huecos libres":""}">${I("plus")}Añadir tarjeta de red</button>`;

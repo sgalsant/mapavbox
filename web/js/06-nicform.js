@@ -139,25 +139,32 @@ async function previewChanges(el, changes){
 function nodeIdFor(type, network, vm, slot){ return type==="nat" ? `nat:${vm.uuid}:${slot}` : `${type}:${network}`; }
 
 // fixed: adaptadores ya instalados (sin conectar) que se configuran en lugar de añadir uno nuevo.
-function openNicDialog({vms, at, fixed}){
+// typeFirst: primero se elige el tipo de conexión con botones grandes y luego se configura.
+function openNicDialog({vms, at, fixed, typeFirst}){
   const pair = vms.length===2;
   const types = pair ? ["intnet","natnetwork","hostonly","bridged"] : EDIT_TYPES.filter(t=>t!=="null");
   const slots = vms.map((v,i)=>(fixed && fixed[i]) || v.nics.find(x=>x.type==="none").slot);
   const stubNic = fixed && fixed[0] ? vms[0].nics.find(x=>x.slot===fixed[0]) : null;
   const st = nicState(stubNic, {type:"intnet", network:""});
+  if (stubNic && stubNic.type!=="null"){ st.type = "intnet"; st.network = ""; } // cambiar una conexión: se parte de cero
   const live = !!stubNic && isLive(vms[0].state);
   const names = vms.map(v=>"«"+esc(v.name)+"»");
-  const title = pair ? `Unir ${names[0]} y ${names[1]}` : stubNic ? `Conectar el adaptador ${slots[0]} de ${names[0]}` : `Nueva conexión de ${names[0]}`;
-  const sub = stubNic
-    ? `Se configurará el adaptador ${slots[0]} de ${names[0]}, que ahora está sin conectar${pair?`, y se añadirá el adaptador ${slots[1]} de ${names[1]}`:""}`
+  const moving = stubNic && stubNic.type!=="null";
+  const curLabel = moving ? (T[stubNic.type]||{label:stubNic.type}).label + (stubNic.type==="nat"?"":" «"+esc(stubNic.network||"")+"»") : "";
+  const title = pair ? `Unir ${names[0]} y ${names[1]}` : moving ? `Cambiar la conexión del adaptador ${slots[0]} de ${names[0]}` : stubNic ? `Conectar el adaptador ${slots[0]} de ${names[0]}` : `Nueva conexión de ${names[0]}`;
+  const sub = moving ? `Ahora va a ${curLabel}. Se cambiará solo a qué se conecta (la MAC y el modelo no cambian)`
+    : stubNic ? `Se configurará el adaptador ${slots[0]} de ${names[0]}, que ahora está sin conectar${pair?`, y se añadirá el adaptador ${slots[1]} de ${names[1]}`:""}`
     : vms.map((v,i)=>`adaptador ${slots[i]} de ${names[i]}`).join(" y ");
+  const tiles = types.map(t=>`<button type="button" class="ntile" data-ntype="${t}" style="--c:${T[t].color}"><b>${esc(T[t].label)}</b><span>${esc(T[t].desc.split(/(?<=\.)\s/)[0])}</span></button>`).join("");
   const md = openModal("nicDlg", `<form class="body" id="ndForm" autocomplete="off">
       <h3 style="margin:0 0 4px;display:flex;gap:8px;align-items:center">${I("plug")}${title}</h3>
       <div class="sub" style="margin-bottom:12px">${stubNic?sub:"Se añadirá el "+sub}.${pair?" Elige una red que puedan compartir las dos.":""}</div>
+      ${typeFirst?`<div id="ndStep1"><div class="hint" style="margin:0 0 8px"><b>1.</b> ¿A qué tipo de red la conectas?</div><div class="ntiles">${tiles}</div></div>`:""}
+      <div id="ndStep2" ${typeFirst?'style="display:none"':""}>${typeFirst?`<div class="hint" style="margin:0 0 8px;display:flex;align-items:center;gap:8px"><b>2.</b> Configura la conexión <button type="button" class="btn sm" id="ndBack" style="margin-left:auto">← Cambiar tipo</button></div>`:""}
       <div class="ed nicdlg" data-f="fields"></div>
       ${slots.some(s=>s>4)?`<div class="hint" style="color:var(--warn)">Los adaptadores 5 a 8 funcionan, pero la ventana de Configuración de VirtualBox solo muestra del 1 al 4.</div>`:""}
       <div class="hint" style="margin:12px 0 4px">Se ejecutará:</div><div class="cmd" id="ndPrev">…</div>
-      <div class="hint">Antes se guardará una copia de seguridad de ${pair?"cada máquina":"la máquina"}.</div>
+      <div class="hint">Antes se guardará una copia de seguridad de ${pair?"cada máquina":"la máquina"}.</div></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="btn" id="ndNo">Cancelar</button><button type="submit" class="btn pri" id="ndYes" disabled>${I("plug")}Conectar</button></div>
     </form>`, 'style="max-width:520px"');
   if (!md) return;
@@ -168,11 +175,22 @@ function openNicDialog({vms, at, fixed}){
     const ok = await previewChanges($("#ndPrev"), changes());
     if ($("#ndYes")) $("#ndYes").disabled = !ok;
   }, 180);
-  mountNicForm(box, st, {isNew:true, live, types, suggestNew:true, onChange:prev});
-  prev();
-  const first = box.querySelector('[data-f="net"]') || box.querySelector('[data-f="type"]');
-  first.focus({preventScroll:true}); if (first.select) first.select();
-  md.el.addEventListener("click", e=>{ if (e.target.closest("#ndNo")) md.close(); });
+  const step2 = ()=>{
+    if (typeFirst){ $("#ndStep1").style.display="none"; $("#ndStep2").style.display=""; }
+    mountNicForm(box, st, {isNew:!moving, live, types, suggestNew:true, onChange:prev});
+    prev();
+    const first = box.querySelector('[data-f="net"]:not([style*="none"])') || box.querySelector('[data-f="intsel"]') || box.querySelector('[data-f="type"]');
+    if (first){ first.focus({preventScroll:true}); if (first.select) first.select(); }
+  };
+  if (typeFirst){ const t0 = md.el.querySelector(".ntile"); if (t0) t0.focus({preventScroll:true}); }
+  else step2();
+  md.el.addEventListener("click", e=>{
+    if (e.target.closest("#ndNo")) return md.close();
+    const tl = e.target.closest("[data-ntype]");
+    if (tl){ st.type = tl.dataset.ntype; st.network = ""; st.newNat = false; st.intNew = undefined; step2(); return; }
+    if (e.target.closest("#ndBack")){ $("#ndStep2").style.display="none"; $("#ndStep1").style.display=""; $("#ndYes").disabled = true;
+      const cur = md.el.querySelector(`[data-ntype="${st.type}"]`); if (cur) cur.focus({preventScroll:true}); }
+  });
   $("#ndForm").onsubmit = async e=>{
     e.preventDefault();
     if ($("#ndYes").disabled) return;
@@ -181,10 +199,10 @@ function openNicDialog({vms, at, fixed}){
     // la red nueva aparece donde se soltó el «+» (o entre las dos máquinas)
     const id = nodeIdFor(list[0].type, list[0].network, vms[0], slots[0]);
     if (at && !pos[id]) pos[id] = at;
-    await withUndoGroup(pair ? `unir «${vms[0].name}» y «${vms[1].name}»` : `nueva conexión de «${vms[0].name}»`, async ()=>{
+    await withUndoGroup(pair ? `unir «${vms[0].name}» y «${vms[1].name}»` : moving ? `cambiar el adaptador ${slots[0]} de «${vms[0].name}»` : `nueva conexión de «${vms[0].name}»`, async ()=>{
       for (const c of list){ if (!await applyNic(c)) break; }
     });
-    offerUndo("Conexión creada · copia de seguridad guardada");
+    offerUndo(moving ? "Conexión cambiada · copia de seguridad guardada" : "Conexión creada · copia de seguridad guardada");
     md.close(); await loadDetails();
   };
 }
