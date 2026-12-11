@@ -4,6 +4,7 @@
 /* ---------- Inspector ---------- */
 function typeBadge(t){ const c=(T[t]||T.generic).color; return `<span class="chip" style="color:${c};border-color:${c}55;background:${c}12">${esc((T[t]||{label:t}).label)}</span>`; }
 function renderInspector(){
+  panelBadge();
   const el=$("#insp");
   if (sel==="host"){ el.innerHTML = hostPanel(); return; }
   if (sel==="settings"){ settingsPanel(); return; }

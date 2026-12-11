@@ -1,4 +1,4 @@
-MapaVBox 4.2 — Mapa de red de VirtualBox
+MapaVBox 4.3 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,17 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.3
+- Los paneles izquierdo (máquinas y mapas) y derecho (detalles) se pueden
+  ocultar y volver a mostrar con los botones de las esquinas superiores del
+  mapa o con las teclas [ y ] (AltGr+[ y AltGr+] en el teclado español).
+  Se recuerda cómo los dejaste. Con el panel derecho oculto, un punto en
+  su botón avisa de que hay algo seleccionado.
+- Al seleccionar una máquina, sus tarjetas sin conectar se resaltan en azul
+  («Adap. N · conectar», con un halo que late). Pulsarlas abre el diálogo
+  para elegir el tipo de red y conectarlas; también se pueden arrastrar.
+  Tras cerrar el diálogo siguen seleccionadas, así que Supr las elimina.
 
 Novedades 4.2
 - Al arrastrar la conexión de un adaptador (desde su etiqueta, su muñón o

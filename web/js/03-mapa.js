@@ -191,7 +191,7 @@ function svgContent(exp){
       const ok = isOff(n.vm.state) && canWrite(n.vm) && (n.vm.nics||[]).some(x=>x.type==="none");
       g += `<g data-port="${esc(n.id)}" style="cursor:${ok?"crosshair":"not-allowed"}"><title>${ok?"Arrastra hasta una red para conectar una tarjeta nueva (o hasta otra máquina para unirlas con una red interna)":!canWrite(n.vm)?"Solo lectura para tu usuario":!isOff(n.vm.state)?"Apaga la máquina para añadir tarjetas":"No quedan huecos para más tarjetas"}</title><circle cx="${n.w}" cy="${n.h/2}" r="10" fill="${ok?"#0F172A":"#CBD5E1"}" stroke="#fff" stroke-width="2"/><path d="M${n.w-4.5} ${n.h/2}h9M${n.w} ${n.h/2-4.5}v9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>`;
     }
-    if (n.kind==="vm") g += stubsSVG(n);
+    if (n.kind==="vm") g += stubsSVG(n, exp);
     // Mapa automático: máquina recién apagada que sigue visible unos segundos
     if (n.kind==="vm" && !exp && isAuto() && linger.has(n.vm.uuid) && !isLive(n.vm.state)){
       const id=n.vm.uuid, txt = inUse(id) ? "Apagada · se queda mientras la usas" : `Apagada · se quita en ${lingerLeft(id)} s`;
@@ -232,7 +232,7 @@ let legendOpen = ls.get("mv.legend", true);
 // Tarjetas instaladas pero «No conectadas»: pastillas discontinuas bajo la máquina, que se arrastran a una red.
 function unattachedNics(vm){ return (vm.nics||[]).filter(x=>x.type==="null"); }
 function stubRows(k){ return k ? Math.ceil(k/(k>2?3:2)) : 0; }
-function stubsSVG(n){
+function stubsSVG(n, exp){
   const list = unattachedNics(n.vm); if (!list.length) return "";
   const vm = n.vm, can = canWrite(vm) && (isOff(vm.state)||isLive(vm.state));
   // Las pastillas van dentro de la caja (que crece) para no chocar con los enlaces ni sus etiquetas.
@@ -242,10 +242,18 @@ function stubsSVG(n){
     const row = Math.floor(i/per), inRow = Math.min(per, list.length-row*per), col = i%per;
     const x0 = n.w/2 - (inRow*w + (inRow-1)*gap)/2, x = x0 + col*(w+gap), y = 70 + row*22;
     const id = vm.uuid+":"+nic.slot, on = selEdge===id;
-    s += `<g data-stub="${id}" style="cursor:${can?"grab":"not-allowed"}"><title>${can?`Adaptador ${nic.slot} sin conectar: arrástralo a una red para conectarlo (o a un hueco para elegir la red). Clic para editarlo · Supr para eliminarlo`:canWrite(vm)?"Espera a que la máquina termine de cambiar de estado":"Solo lectura para tu usuario"}</title>`+
-      `<rect x="${x}" y="${y}" width="${w}" height="18" rx="9" fill="${on?"#E2E8F0":"#F8FAFC"}" stroke="${on?"#475569":"#94A3B8"}" stroke-width="${on?2:1.3}" stroke-dasharray="4 3"/>`+
-      `<circle cx="${x+10}" cy="${y+9}" r="3.2" fill="none" stroke="#64748B" stroke-width="1.5"/>`+
-      `<text x="${x+18}" y="${y+12.5}" font-family="${MONO}" font-size="10" fill="#334155">${per===3?nic.slot+" libre":"Adap. "+nic.slot+" · libre"}</text></g>`;
+    // Con la máquina seleccionada, las tarjetas libres se resaltan: se pueden pulsar o arrastrar para conectarlas.
+    const hot = can && sel===n.id && !exp;
+    const tip = can ? (hot ? `Adaptador ${nic.slot} sin conectar: púlsalo para elegir a qué red conectarlo, o arrástralo hasta una red (o a un hueco para crear una nueva) · Supr para eliminarlo`
+                           : `Adaptador ${nic.slot} sin conectar: arrástralo a una red para conectarlo (o a un hueco para elegir la red). Clic para seleccionar la máquina · Supr para eliminarlo`)
+                : canWrite(vm) ? "Espera a que la máquina termine de cambiar de estado" : "Solo lectura para tu usuario";
+    const stroke = hot ? "#2563EB" : on ? "#475569" : "#94A3B8", fill = hot ? (on ? "#DBEAFE" : "#EFF6FF") : on ? "#E2E8F0" : "#F8FAFC";
+    s += `<g data-stub="${id}" class="${hot?"stubhot":""}" style="cursor:${can?(hot?"pointer":"grab"):"not-allowed"}"><title>${tip}</title>`+
+      (hot ? `<rect class="stubhalo" x="${x-3}" y="${y-3}" width="${w+6}" height="24" rx="12" fill="#2563EB" fill-opacity=".16"/>` : "")+
+      `<rect x="${x}" y="${y}" width="${w}" height="18" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${hot||on?2:1.3}"${hot?"":` stroke-dasharray="4 3"`}/>`+
+      (hot ? `<path d="M${x+6} ${y+9}h8M${x+10} ${y+5}v8" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/>`
+           : `<circle cx="${x+10}" cy="${y+9}" r="3.2" fill="none" stroke="#64748B" stroke-width="1.5"/>`)+
+      `<text x="${x+18}" y="${y+12.5}" font-family="${MONO}" font-size="10" fill="${hot?"#1E3A8A":"#334155"}"${hot?' font-weight="700"':""}>${per===3?nic.slot+(hot?" conectar":" libre"):"Adap. "+nic.slot+(hot?" · conectar":" · libre")}</text></g>`;
   });
   return s;
 }

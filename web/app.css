@@ -22,7 +22,16 @@ header .sp{flex:1}
 .hbtn:hover{background:#374151}
 .hbtn.on{background:#1E3A8A;border-color:#3B82F6}
 .vver{color:#6B7280;font-size:12px}
-main{display:grid;grid-template-columns:250px 1fr 370px;height:calc(100% - 54px)}
+main{--lw:250px;--rw:370px;display:grid;grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);height:calc(100% - 54px);transition:grid-template-columns .18s ease}
+body.hideL main{--lw:0px} body.hideR main{--rw:0px}
+body.hideL aside.left,body.hideR aside.right{visibility:hidden;border:0}
+aside.left,aside.right{min-width:0;overflow-x:hidden}
+.ptog{position:absolute;top:12px;z-index:3;width:34px;height:30px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #E5E7EB;border-radius:9px;box-shadow:0 2px 8px rgba(15,23,42,.08);color:var(--ink2);cursor:pointer}
+.ptog:hover{background:#F1F5F9;color:var(--ink)}
+.ptog.l{left:12px} .ptog.r{right:12px}
+.ptog.off{background:#1E3A8A;border-color:#1E3A8A;color:#fff}
+.ptog.off:hover{background:#1D4ED8}
+.ptog .badge{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#2563EB;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 /* Sidebar */
 aside.left{border-right:1px solid var(--line);background:#FBFAF7;display:flex;flex-direction:column;min-height:0}
 .sidehead{padding:14px 14px 8px}
@@ -146,9 +155,9 @@ input[type=range]{width:100%;accent-color:var(--ink);margin:8px 0 2px}
 .statcard .lbl{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:1.1px;font-weight:600}
 .assign{height:10px;border-radius:5px;background:#E2E8F0;overflow:hidden;margin:6px 0}
 .assign i{display:block;height:100%}
-@media (max-width:1500px){ .brand span,.vver{display:none} main{grid-template-columns:230px 1fr 340px} }
+@media (max-width:1500px){ .brand span,.vver{display:none} main{--lw:230px;--rw:340px} }
 @media (max-width:1366px){ .hbtn .lbl{display:none} }
-@media (max-width:1280px){ .hostw .bar{width:36px} .hbtn{padding:6px 8px} main{grid-template-columns:210px 1fr 320px} }
+@media (max-width:1280px){ .hostw .bar{width:36px} .hbtn{padding:6px 8px} main{--lw:210px;--rw:320px} }
 @media (max-height:800px){ .dock{height:150px} }
 .hbtn.std{border-color:#4B5563}
 .hbtn.adm{border-color:#B45309;color:#FDE68A}
@@ -443,3 +452,8 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .capfile .mono{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .capfile small{color:var(--mute)}
 @media (prefers-reduced-motion:reduce){.recdot,.recmap{animation:none}}
+/* tarjetas libres de la máquina seleccionada: se pueden pulsar para conectarlas */
+#vp .stubhot .stubhalo{animation:stubPulse 1.6s ease-in-out infinite}
+#vp .stubhot:hover rect:not(.stubhalo){fill:#DBEAFE}
+@keyframes stubPulse{0%,100%{fill-opacity:.08}50%{fill-opacity:.28}}
+@media (prefers-reduced-motion:reduce){#vp .stubhot .stubhalo{animation:none}}

@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.2** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.3** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -61,3 +61,6 @@ vista previa de la red nueva en el diálogo, exportar OVA, modo examen, panel de
 Pruebas de interfaz (Playwright + VBoxManage simulado) en `pruebas/` (`e2e.py`, `dlg.py`, `ronda1.py`, `ronda2.py`, `ronda3.py`, `suprimir.py`; `capturas.py` saca capturas de cada pantalla).
 
 Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de reenvío con VirtualBox real, traer ventana al frente, DPAPI, Windows Terminal, búsqueda en el registro y unidades.
+
+- Paneles laterales: `setPanel`/`togglePanel`/`panelBadge` en `05-paneles.js` (clases `hideL`/`hideR` en `body`, variables CSS `--lw`/`--rw`, se guarda en `mv.panelL`/`mv.panelR`; teclas [ y ] en `09-cabecera.js`).
+- Tarjetas libres: con la máquina seleccionada, `stubsSVG(n, exp)` las pinta con clase `stubhot`; el clic sin arrastrar en `08-lienzo.js` abre `openNicDialog({fixed:[slot], typeFirst:true})`.

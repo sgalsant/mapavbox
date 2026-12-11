@@ -11,6 +11,9 @@ document.addEventListener("keydown", e=>{
   if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==="z"){ e.preventDefault(); undoLast(); }
   else if (e.key==="Delete" && selEdge){ e.preventDefault(); deleteEdge(selEdge); }
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase()==="f"){ e.preventDefault(); fitView(); }
+  // [ y ] (en el teclado español se escriben con AltGr, que llega como Ctrl+Alt)
+  else if (!e.metaKey && e.key==="["){ e.preventDefault(); togglePanel("L"); }
+  else if (!e.metaKey && e.key==="]"){ e.preventDefault(); togglePanel("R"); }
   else if (!e.ctrlKey && !e.metaKey && (e.key==="+"||e.key==="=")){ e.preventDefault(); zoomBy(1.2); }
   else if (!e.ctrlKey && !e.metaKey && (e.key==="-"||e.key==="_")){ e.preventDefault(); zoomBy(1/1.2); }
 });

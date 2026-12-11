@@ -145,3 +145,31 @@ async function quickFix(f){
   if (f.kind==="cable") ch.cable = true;
   if (await applyNic(ch)) await loadDetails();
 }
+
+/* ---------- Mostrar u ocultar los paneles izquierdo y derecho ---------- */
+// Se recuerda entre sesiones. Atajos: [ (izquierdo) y ] (derecho).
+function setPanel(side, show, save=true){
+  const L = side==="L", cls = L ? "hideL" : "hideR", b = $(L ? "#togL" : "#togR");
+  document.body.classList.toggle(cls, !show);
+  b.classList.toggle("off", !show);
+  b.title = (show ? "Ocultar" : "Mostrar") + (L ? " el panel de máquinas ([)" : " el panel de detalles (])");
+  if (save) ls.set("mv.panel"+side, show);
+  panelBadge();
+  // el lienzo cambia de ancho: se mantiene centrado lo que se estaba viendo
+  const cv = $("#cv"), w0 = cv.clientWidth;
+  setTimeout(()=>{ const dw = cv.clientWidth - w0; if (dw){ view.x += dw/2; } applyView(); }, 200);
+}
+function panelOpen(side){ return !document.body.classList.contains(side==="L" ? "hideL" : "hideR"); }
+function togglePanel(side){ setPanel(side, !panelOpen(side)); }
+// Con el panel derecho oculto, un punto en su botón avisa de que hay algo seleccionado.
+function panelBadge(){
+  const b = $("#togR"); if (!b) return;
+  let d = b.querySelector(".badge");
+  const need = !panelOpen("R") && (sel || selEdge);
+  if (need && !d){ d = document.createElement("span"); d.className = "badge"; d.textContent = "1"; b.appendChild(d); }
+  else if (!need && d) d.remove();
+}
+$("#togL").onclick = ()=>togglePanel("L");
+$("#togR").onclick = ()=>togglePanel("R");
+setPanel("L", ls.get("mv.panelL", true), false);
+setPanel("R", ls.get("mv.panelR", true), false);

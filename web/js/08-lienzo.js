@@ -40,8 +40,19 @@ cv.addEventListener("pointerup", ev=>{
   if (d.kind==="connect" || d.kind==="rewire"){
     wireEnd();
     if (d.moved){ wireDrop(d, ev); return; }
-    if (d.kind==="rewire" && d.stub){   // clic sin arrastrar: seleccionar y editar ese adaptador
-      const vm=d.e.vm; sel=d.e.a; selEdge=d.e.id; hwDraft=null; infoEdit=null; fwdDraft=null;
+    if (d.kind==="rewire" && d.stub){
+      const vm=d.e.vm;
+      // máquina ya seleccionada y tarjeta resaltada: el clic abre el diálogo para conectarla
+      if (sel===d.e.a && canWrite(vm) && (isOff(vm.state)||isLive(vm.state))){
+        // queda seleccionada: al cerrar el diálogo, Supr la elimina
+        selEdge=d.e.id; editing={uuid:vm.uuid, slot:d.e.nic.slot, isNew:false}; hwDraft=null; infoEdit=null; fwdDraft=null;
+        renderGraph(); renderInspector();
+        const p=pos[d.e.a], n=nodeById.get(d.e.a);
+        openNicDialog({vms:[vm], at:{x:p.x, y:p.y+n.h/2+150}, fixed:[d.e.nic.slot], typeFirst:true});
+        return;
+      }
+      // si no, el clic selecciona la máquina (y sus tarjetas libres se resaltan) y edita ese adaptador
+      sel=d.e.a; selEdge=d.e.id; hwDraft=null; infoEdit=null; fwdDraft=null;
       editing = (isOff(vm.state)||isLive(vm.state)) && canWrite(vm) ? {uuid:vm.uuid, slot:d.e.nic.slot, isNew:false} : null;
       renderGraph(); renderInspector(); return;
     }
