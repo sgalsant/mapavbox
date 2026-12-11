@@ -26,6 +26,16 @@ Es un único `.exe` para Windows, sin instalación ni dependencias, que funciona
 | **Prácticas** | El profesor guarda un enunciado desde su mapa; el alumno lo carga y ve qué está bien y qué no (✔/✘ con pistas). Informe imprimible de la práctica. |
 | **Copias de seguridad** | Antes de cada cambio guarda una copia del archivo `.vbox`. Si no puede hacer la copia, no cambia nada. Se restaura con un clic. |
 
+## Usarla desde un asistente de IA (MCP)
+
+En **Ajustes → «Asistentes de IA (MCP)»** elige «Solo consultar» o «Consultar y cambiar». Después, en **Claude Desktop** añade a `claude_desktop_config.json` (menú Configuración → Desarrollador → Editar configuración):
+
+```json
+{ "mcpServers": { "mapavbox": { "command": "C:\\ruta\\MapaVBox.exe", "args": ["-mcp"] } } }
+```
+
+o en **Claude Code**: `claude mcp add mapavbox -- "C:\ruta\MapaVBox.exe" -mcp`. Ajustes muestra los textos con la ruta real, listos para copiar.
+
 ## Pensada para el aula
 
 - **Sin administrador.** Comprueba los permisos del usuario sobre cada máquina y explica en castellano lo que no puede hacer y por qué.

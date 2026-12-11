@@ -430,3 +430,4 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 /* Etiquetas de tarjeta arrastrables (máquina seleccionada) */
 #vp [data-elabel].grab{cursor:grab}
 #vp [data-elabel].grab:active{cursor:grabbing}
+.cmd.mcpcmd{white-space:pre-wrap;font-size:11.5px;margin:4px 0}

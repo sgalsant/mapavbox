@@ -210,3 +210,23 @@ Enabled:        No
 		}
 	}
 }
+
+func TestMCPDispatch(t *testing.T) {
+	if mcpDispatch(rpcReq{Method: "notifications/initialized"}, "read") != nil {
+		t.Fatal("una notificación no lleva respuesta")
+	}
+	r := mcpDispatch(rpcReq{ID: []byte("1"), Method: "tools/list"}, "read").(map[string]any)
+	n := len(r["result"].(map[string]any)["tools"].([]tool))
+	w := mcpDispatch(rpcReq{ID: []byte("2"), Method: "tools/list"}, "write").(map[string]any)
+	m := len(w["result"].(map[string]any)["tools"].([]tool))
+	if n != 4 || m <= n {
+		t.Fatalf("herramientas: lectura %d, escritura %d", n, m)
+	}
+	if txt, isErr := mcpCall("encender_apagar", map[string]any{"maquina": "x", "accion": "iniciar"}, "read"); !isErr || !strings.Contains(txt, "solo permite consultar") {
+		t.Fatalf("en modo lectura no debe cambiar nada: %q", txt)
+	}
+	e := mcpDispatch(rpcReq{ID: []byte("3"), Method: "nada"}, "read").(map[string]any)
+	if e["error"] == nil {
+		t.Fatal("método desconocido debe dar error")
+	}
+}

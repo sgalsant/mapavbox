@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-const version = "3.8"
+const version = "3.9"
 
 func main() {
 	if tok := os.Getenv("MAPAVBOX_ASKPASS"); tok != "" && len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
@@ -33,7 +33,12 @@ func main() {
 	}
 	port := flag.Int("port", 47815, "puerto local (0 = automático)")
 	noBrowser := flag.Bool("no-browser", false, "no abrir el navegador")
+	mcpStdio := flag.Bool("mcp", false, "modo MCP por la entrada/salida estándar (para asistentes de IA)")
 	flag.Parse()
+	if *mcpStdio {
+		mcpStdioMain()
+		return
+	}
 
 	printBanner()
 	startSampler()
@@ -48,6 +53,11 @@ func main() {
 		return
 	}
 	addr := ln.Addr().String()
+	serverAddr = addr
+	if c := loadConfig(); c.Addr != addr {
+		c.Addr = addr
+		_ = saveConfig(c)
+	}
 	url := "http://" + addr + "/"
 	fmt.Println("Abierto en:", url)
 	fmt.Println("Deja esta ventana abierta mientras uses MapaVBox. Ciérrala para salir.")

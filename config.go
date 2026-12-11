@@ -20,6 +20,9 @@ import (
 
 type Config struct {
 	VBoxManage string `json:"vboxmanage,omitempty"`
+	MCP        string `json:"mcp,omitempty"`      // asistentes de IA: "" | read | write
+	MCPToken   string `json:"mcpToken,omitempty"` // clave que exige /mcp
+	Addr       string `json:"addr,omitempty"`     // dirección del último MapaVBox abierto (la usa «-mcp»)
 }
 
 var (

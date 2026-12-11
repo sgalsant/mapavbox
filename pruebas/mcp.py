@@ -1,0 +1,30 @@
+import asyncio, json, urllib.request
+from playwright.async_api import async_playwright
+def mcp(body):
+    tok = json.load(open("/tmp/fk/config.json")).get("mcpToken","")
+    req = urllib.request.Request("http://127.0.0.1:47815/mcp", data=json.dumps(body).encode(), headers={"Content-Type":"application/json","Authorization":"Bearer "+tok})
+    try: return json.loads(urllib.request.urlopen(req).read() or b"{}")
+    except urllib.error.HTTPError as e: return json.loads(e.read())
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
+        ctx = await b.new_context(viewport={"width":1440,"height":900}); await ctx.grant_permissions(["clipboard-read","clipboard-write"])
+        pg = await ctx.new_page()
+        errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("http://127.0.0.1:47815/"); await pg.wait_for_timeout(2600)
+        await pg.click("#bSettings"); await pg.wait_for_timeout(1500)
+        print("sección:", await pg.locator("#insp .sect:has-text('Asistentes de IA')").count(), "| modo:", await pg.eval_on_selector("input[name=mcpMode]:checked","x=>x.value"))
+        print("apagado responde:", mcp({"jsonrpc":"2.0","id":1,"method":"ping"}).get("error",{}).get("message","")[:50])
+        await pg.check("input[name=mcpMode][value=write]"); await pg.wait_for_timeout(800)
+        print("config claude desktop:", (await pg.inner_text("#mcpDesk")).replace("\n"," ")[:120])
+        await pg.click('[data-copy="mcpCode"]'); await pg.wait_for_timeout(300)
+        print("copiado:", await pg.evaluate("navigator.clipboard.readText()"))
+        await pg.screenshot(path="/home/claude/shots/22-mcp.png", full_page=False)
+        r = mcp({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"configurar_tarjeta","arguments":{"maquina":"Windows 10","adaptador":3,"tipo":"intnet","red":"DMZ"}}})
+        print("IA:", r["result"]["content"][0]["text"][:80]); await pg.wait_for_timeout(1200)
+        print("aviso en la página:", (await pg.inner_text("#toast"))[:70], "| comandos:", await pg.inner_text("#cntL"))
+        await pg.check("input[name=mcpMode][value=off]"); await pg.wait_for_timeout(500)
+        print("tras desactivar:", mcp({"jsonrpc":"2.0","id":3,"method":"tools/list"}).get("error",{}).get("message","")[:45])
+        print("errors", errs)
+        await b.close()
+asyncio.run(main())

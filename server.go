@@ -67,6 +67,7 @@ func routes() *http.ServeMux {
 	mux.Handle("/app.css", noCache(static))
 	mux.Handle("/js/", noCache(static))
 	mux.HandleFunc("/favicon.ico", handleFavicon)
+	mux.HandleFunc("/mcp", handleMCP) // asistentes de IA: con su propia clave (no el token de la página)
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("MapaVBox")) })
 
 	api := map[string]http.HandlerFunc{
@@ -99,6 +100,7 @@ func routes() *http.ServeMux {
 		"/api/settings": handleSettings,
 		"/api/search":   handleSearch,
 		"/api/events":   handleEvents,
+		"/api/mcp":      handleMCPConfig,
 	}
 	for path, h := range api {
 		mux.HandleFunc(path, h)
