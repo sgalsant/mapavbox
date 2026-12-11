@@ -12,8 +12,8 @@ async function loadVMs(){
     if (j.user){ me = j.user; renderUserChip(); }
     const ids = new Set(vmList.map(v=>v.uuid));
     if (isAuto()){
-      const run = runningIds(), same = run.length===selected.size && run.every(id=>selected.has(id));
-      if (!same){ const grew = run.some(id=>!selected.has(id)); selected = new Set(run); if (grew) needFit = true; }
+      const want = autoSelection(), same = want.size===selected.size && [...want].every(id=>selected.has(id));
+      if (!same){ const grew = [...want].some(id=>!selected.has(id)); selected = want; if (grew) needFit = true; }
     } else if (vmList.length){ let ch=false; for (const id of [...selected]) if (!ids.has(id)){ selected.delete(id); ch=true; } if (ch) persistMap(); }
     if (freshMaps && vmList.length){ vmList.slice(0,8).forEach(v=>selected.add(v.uuid)); freshMaps=false; persistMap(); }
     renderSidebar();

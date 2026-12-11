@@ -150,7 +150,8 @@ function svgContent(exp){
   }
   for (const n of nodes){
     const p=pos[n.id], x=p.x-n.w/2, y=p.y-n.h/2, isSel = sel===n.id, prob=nodeProblems(n.id);
-    let g = `<g data-node="${esc(n.id)}" transform="translate(${x},${y})"${dim(n.id)}${isFresh(n.id)?' class="fresh"':""}>`;
+    const lg = n.kind==="vm" && !exp && isAuto() && linger.has(n.vm.uuid) && !isLive(n.vm.state);
+    let g = `<g data-node="${esc(n.id)}" transform="translate(${x},${y})"${dim(n.id)}${(isFresh(n.id)||lg)?` class="${[isFresh(n.id)?"fresh":"", lg?"lingering":""].join(" ").trim()}"`:""}>`;
     if (n.kind==="vm" && n.vm.description) g += `<title>${esc(n.vm.name+"\n\n"+n.vm.description)}</title>`;
     if (n.kind==="vm"){
       const vm=n.vm, sc=stColor(vm.state), on=vm.state==="running";
@@ -184,6 +185,13 @@ function svgContent(exp){
       g += `<g data-port="${esc(n.id)}" style="cursor:${ok?"crosshair":"not-allowed"}"><title>${ok?"Arrastra hasta una red para conectar una tarjeta nueva (o hasta otra máquina para unirlas con una red interna)":!canWrite(n.vm)?"Solo lectura para tu usuario":!isOff(n.vm.state)?"Apaga la máquina para añadir tarjetas":"No quedan huecos para más tarjetas"}</title><circle cx="${n.w}" cy="${n.h/2}" r="10" fill="${ok?"#0F172A":"#CBD5E1"}" stroke="#fff" stroke-width="2"/><path d="M${n.w-4.5} ${n.h/2}h9M${n.w} ${n.h/2-4.5}v9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>`;
     }
     if (n.kind==="vm") g += stubsSVG(n);
+    // Mapa automático: máquina recién apagada que sigue visible unos segundos
+    if (n.kind==="vm" && !exp && isAuto() && linger.has(n.vm.uuid) && !isLive(n.vm.state)){
+      const id=n.vm.uuid, txt = inUse(id) ? "Apagada · se queda mientras la usas" : `Apagada · se quita en ${lingerLeft(id)} s`;
+      g += `<rect x="-5" y="-5" width="${n.w+10}" height="${n.h+10}" rx="16" fill="none" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="6 5"/>`+
+           `<g><rect x="${n.w/2-98}" y="-24" width="196" height="18" rx="9" fill="#475569"/>`+
+           `<text data-linger="${esc(id)}" x="${n.w/2}" y="-11.5" text-anchor="middle" font-family="${FONT}" font-size="10.5" font-weight="700" fill="#fff">${txt}</text></g>`;
+    }
     // Botones «>_ SSH» y «↗ WEB» sobre el borde inferior de la caja (no en la imagen exportada)
     const sshIdx = n.kind==="vm" && !exp ? (n.vm.forwards||[]).findIndex(isSSHf) : -1;
     if (sshIdx>=0){

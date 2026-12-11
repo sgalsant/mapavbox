@@ -48,6 +48,30 @@ let mapsDoc = null, freshMaps = false, needFit = false;
 const AUTO = "__auto__";
 const isAuto = () => mapsDoc && mapsDoc.current===AUTO;
 const runningIds = () => vmList.filter(v=>v.state==="running").map(v=>v.uuid);
+
+/* Mapa «Máquinas encendidas»: una máquina que se apaga sigue en el mapa LINGER_MS
+   para poder seleccionarla y cambiar su configuración. Mientras está seleccionada
+   (o editándose, o hay un diálogo abierto) no se quita, y el plazo vuelve a contar
+   desde que se deja de usar. */
+const LINGER_MS = 30000;
+const linger = new Map(); // uuid -> instante en que se quita del mapa
+function inUse(id){
+  return sel==="vm:"+id || (editing&&editing.uuid===id) || (hwDraft&&hwDraft.uuid===id) || (infoEdit&&infoEdit.uuid===id) ||
+    (typeof fwdDraft!=="undefined" && fwdDraft && fwdDraft.uuid===id) || !!document.querySelector(".modal");
+}
+// Calcula qué máquinas muestra el mapa automático: las encendidas y las recién apagadas.
+function autoSelection(){
+  const run = new Set(runningIds()), exists = new Set(vmList.map(v=>v.uuid)), now = Date.now(), out = new Set(run);
+  for (const id of run) linger.delete(id);
+  for (const id of selected) if (!run.has(id) && exists.has(id) && !linger.has(id)) linger.set(id, now + LINGER_MS);
+  for (const [id, until] of [...linger]){
+    if (!exists.has(id)){ linger.delete(id); continue; }
+    if (inUse(id)) linger.set(id, now + LINGER_MS);
+    if (linger.get(id) > now) out.add(id); else linger.delete(id);
+  }
+  return out;
+}
+const lingerLeft = id => linger.has(id) ? Math.max(0, Math.ceil((linger.get(id)-Date.now())/1000)) : 0;
 let hwDraft = null, hostStats = null, hostRunning = null;
 let me = null; // usuario de Windows
 let infoEdit = null; // edición de nombre y descripción

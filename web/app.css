@@ -419,3 +419,5 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .nic.fresh{border-color:#F59E0B;animation:freshCard 1.2s ease-out 5}
 .chip.freshchip{color:#92400E;border-color:#FCD34D;background:#FEF3C7;margin-left:6px}
 @media (prefers-reduced-motion:reduce){#vp g.fresh{animation:none;filter:drop-shadow(0 0 6px #F59E0B)}.nic.fresh{animation:none;background:#FFFBEB}}
+#vp g.lingering>rect:first-of-type,#vp g.lingering>text{opacity:.8}
+#vp g.lingering{filter:grayscale(.6)}

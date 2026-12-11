@@ -121,6 +121,7 @@ async function loadMaps(){
 function useMap(){
   const m = curMap(); if (!isAuto()) mapsDoc.current = m.name;
   m.vms = m.vms || []; m.pos = m.pos || {};
+  if (isAuto()) linger.clear();
   selected = new Set(isAuto() ? runningIds() : m.vms); pos = m.pos;
   renderMapBar();
 }

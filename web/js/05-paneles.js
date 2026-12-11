@@ -7,13 +7,13 @@ function renderSidebar(){
   const detailState = new Map(data.vms.map(v=>[v.uuid,v.state]));
   const auto = isAuto();
   $(".sidelinks").style.display = auto ? "none" : "";
-  $("#vmlist").innerHTML = (auto ? `<div class="note blue" style="margin:4px 6px 8px">Este mapa muestra <b>solas</b> las máquinas encendidas: aparecen al arrancarlas y desaparecen al apagarlas.</div>` : "") + vmList.filter(v=>!q||v.name.toLowerCase().includes(q)).map(v=>{
+  $("#vmlist").innerHTML = (auto ? `<div class="note blue" style="margin:4px 6px 8px">Este mapa muestra <b>solas</b> las máquinas encendidas: aparecen al arrancarlas. Al apagar una, sigue 30 s (con borde discontinuo) para que puedas seleccionarla y cambiarla; mientras la tengas seleccionada no se quita.</div>` : "") + vmList.filter(v=>!q||v.name.toLowerCase().includes(q)).map(v=>{
     const st = detailState.get(v.uuid) || (v.state==="running"?"running":"poweroff");
     if (v.inaccessible) return `<div class="vmi inacc" title="VirtualBox no puede leer su configuración"><span style="width:15px;display:flex;color:var(--err)">${I("alert")}</span><span class="nm">${esc(v.name)}</span><button class="btn sm" data-bak="${v.uuid}">Recuperar</button></div>`;
     return `<label class="vmi" title="${esc(v.name)} · ${esc(stLabel(st))}${(()=>{const d=data.vms.find(x=>x.uuid===v.uuid); return d&&d.description? "\n\n"+esc(d.description):"";})()}"><input type="checkbox" data-vm="${v.uuid}" ${selected.has(v.uuid)?"checked":""} ${auto?"disabled":""}>`+
       `<span class="dot ${st==="running"?"running":""}" style="${st!=="running"&&st!=="poweroff"?"background:"+stColor(st):""}"></span><span class="nm">${esc(v.name)}</span></label>`;
   }).join("") || `<div style="padding:10px;color:var(--mute)">${vmList.length?"Sin resultados":"No hay máquinas"}</div>`;
-  $("#sidefoot").innerHTML = (!vboxOK ? "Sin conexión con VirtualBox" : auto ? `${selected.size} encendidas de ${vmList.length} máquinas` : `${selected.size} de ${vmList.length} máquinas en el mapa`) +
+  $("#sidefoot").innerHTML = (!vboxOK ? "Sin conexión con VirtualBox" : auto ? `${runningIds().length} encendidas de ${vmList.length} máquinas` : `${selected.size} de ${vmList.length} máquinas en el mapa`) +
     `<span class="livepill ${live?"on":""}" title="${live?"Los cambios de VirtualBox (encender, apagar, configurar…) se reflejan al instante":"Actualización periódica cada pocos segundos"}"><i></i>${live?"En vivo":"Periódico"}</span>`;
 }
 $("#vmlist").addEventListener("click", e=>{
