@@ -39,7 +39,7 @@ function fwdSection(vm){
       ${web?`<button class="btn sm" data-web="${vm.uuid}|${i}" ${live?`title="${esc(webURL(f))}"`:'disabled title="Arranca la máquina primero"'}>${I("link")}Abrir web</button>`:""}
       <button class="btn sm ico dan" data-fwddel="${vm.uuid}|${i}" title="Quitar esta regla" ${canEditFwd(vm,t)?"":"disabled"}>${I("trash")}</button></div>
       <div class="fwa"><span class="mono">${esc(f.hostIP||"127.0.0.1")}:${f.hostPort}</span><span class="arr">→</span><span class="mono">${esc(f.guestIP||"máquina")}:${f.guestPort}</span></div>
-      <div class="fwm">Adap. ${f.slot} · ${f.via==="nat"?"NAT":"Red NAT «"+esc(f.network)+"»"}</div></li>`;
+      <div class="fwm"><span>Adap. ${f.slot} · ${f.via==="nat"?"NAT":"Red NAT «"+esc(f.network)+"»"}</span>${f.proto==="tcp"?`<button class="fwas${fwdPref(f)?" set":""}" data-fwdas="${vm.uuid}|${i}" title="Elegir cómo se abre esta regla">${I("sliders")}${esc(fwdAsLabel(f))}</button>`:""}</div></li>`;
   }).join("") + `</ul>`;
   if (fwdDraft && fwdDraft.uuid===vm.uuid) h += fwdForm(vm, targets);
   else if (targets.length) h += `<button class="btn sm" id="fwdAdd" ${targets.some(t=>canEditFwd(vm,t))?"":'disabled title="Solo lectura para tu usuario, o la máquina está cambiando de estado"'}>${I("plus")}Añadir regla</button>`;
@@ -210,3 +210,46 @@ Bórrala solo si sabes por qué ha cambiado.`, {title:`¿Borrar la huella de ${k
   const r = $("#sshKeyRow"); if (r) r.remove();
   toast(j.app||j.user ? "Huella borrada: al conectar se guardará la nueva" : "No había ninguna huella guardada");
 }
+
+/* ---------- «Abrir como»: cómo se abre cada regla de reenvío ---------- */
+const FWD_AS = [["auto","Automático"],["https","Web (https)"],["http","Web (http)"],["ssh","SSH"],["none","Nada (solo el reenvío)"]];
+function fwdAsLabel(f){
+  const as = fwdAs(f), name = {https:"Web https", http:"Web http", ssh:"SSH", none:"Sin botón"}[as];
+  return fwdPref(f) ? name : name + " (auto)";
+}
+function openFwdAs(uuid, idx){
+  const vm = data.vms.find(v=>v.uuid===uuid), f = vm && (vm.forwards||[])[idx]; if (!f) return;
+  const p = fwdPref(f), cur = p ? p.as : "auto", auto = autoAs(f);
+  const autoTxt = {https:"web por https", http:"web por http", ssh:"SSH", none:"sin botón"}[auto];
+  const md = openModal("fwdAsDlg", `<form class="body" id="fwdAsForm" autocomplete="off">
+    <h3 style="margin:0 0 4px;display:flex;gap:8px;align-items:center">${I("link")}Abrir la regla «${esc(f.name)}»</h3>
+    <div class="sub" style="margin-bottom:12px"><span class="mono">${esc(fwdHost(f))}:${f.hostPort}</span> → puerto ${f.guestPort} de «${esc(vm.name)}»</div>
+    <div style="display:grid;gap:6px">${FWD_AS.map(([v,t])=>`<label class="ck" style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="radio" name="fwas" value="${v}" ${v===cur?"checked":""}> ${t}${v==="auto"?` <span class="hint" style="margin:0">(ahora: ${autoTxt}, por el puerto y el nombre)</span>`:""}</label>`).join("")}</div>
+    <label id="fwasPathRow" style="display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink2);margin-top:12px">Ruta (opcional)
+      <input type="text" id="fwasPath" value="${esc(p&&p.path||"/")}" spellcheck="false" placeholder="/" style="padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-weight:400;font-family:var(--mono)"></label>
+    <div class="hint">Se abrirá: <span class="mono" id="fwasURL"></span></div>
+    <div class="hint">Se guarda en este navegador para el puerto ${f.hostPort} del PC. No cambia nada en VirtualBox.</div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn" id="fwasNo">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+  </form>`, 'style="max-width:460px"');
+  if (!md) return;
+  const {el:m, close} = md;
+  const val = ()=> m.querySelector('input[name="fwas"]:checked').value;
+  const eff = ()=> val()==="auto" ? auto : val();
+  const upd = ()=>{
+    const as = eff(), web = as==="http"||as==="https";
+    $("#fwasPathRow").style.display = web && val()!=="auto" ? "" : "none";
+    let path = $("#fwasPath").value.trim() || "/"; if (!path.startsWith("/")) path = "/"+path;
+    $("#fwasURL").textContent = web ? `${as}://${fwdHost(f)}:${f.hostPort}${val()==="auto"?"/":path}` : as==="ssh" ? `ssh -p ${f.hostPort} usuario@${fwdHost(f)}` : "nada (no se muestra botón)";
+  };
+  m.addEventListener("input", upd); upd();
+  m.addEventListener("click", e=>{ if (e.target.id==="fwasNo") close(); });
+  $("#fwdAsForm").onsubmit = e=>{
+    e.preventDefault();
+    let path = $("#fwasPath").value.trim() || "/"; if (!path.startsWith("/")) path = "/"+path;
+    if (/\s/.test(path)){ toast("La ruta no puede tener espacios", true); return; }
+    setFwdPref(f, val(), path);
+    close(); renderGraph(); renderInspector();
+    toast(val()==="auto" ? `«${f.name}» vuelve a abrirse de forma automática` : `«${f.name}» se abrirá como ${fwdAsLabel(f).toLowerCase()}`);
+  };
+}
+$("#insp").addEventListener("click", e=>{ const b=e.target.closest("[data-fwdas]"); if (b){ const [u,i]=b.dataset.fwdas.split("|"); openFwdAs(u, +i); } });

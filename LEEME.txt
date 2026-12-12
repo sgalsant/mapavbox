@@ -1,4 +1,4 @@
-MapaVBox 4.4 — Mapa de red de VirtualBox
+MapaVBox 4.5 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,15 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.5
+- Reenvío de puertos: cada regla TCP tiene un botón «Abrir como» para elegir
+  cómo se abre: Automático (como hasta ahora, por el puerto y el nombre),
+  Web (https), Web (http), SSH o Nada. Para la web se puede indicar una ruta
+  (por ejemplo /login). Así una regla como «iris» 8445 → 8445 se abre en
+  https://127.0.0.1:8445 con el botón «Abrir web» del panel y el botón WEB
+  del mapa. Se guarda en el navegador, por puerto del PC; no cambia nada en
+  VirtualBox.
 
 Novedades 4.4
 - SSH: cuando la máquina cambia de claves (reinstalada, clonada o con las

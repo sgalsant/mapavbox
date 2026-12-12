@@ -98,10 +98,28 @@ const stLabel = s => (STATE[s]||[s||"?"])[0];
 const stColor = s => (STATE[s]||[0,"#94A3B8"])[1];
 const isOff = s => s==="poweroff" || s==="aborted" || s==="aborted-saved";
 const isLive = s => s==="running" || s==="paused";
-const isSSHf = f => f.proto==="tcp" && (f.guestPort===22 || /ssh/i.test(f.name));
-const isWebf = f => f.proto==="tcp" && !isSSHf(f) && ([80,443,8080,8443].includes(f.guestPort) || /https?|web/i.test(f.name));
+// Cómo se abre una regla de reenvío. Lo normal es adivinarlo por el puerto o el nombre
+// (22 o «ssh» → SSH; 80/8080 → http; 443/8443 o «https» → https), pero el usuario puede
+// fijarlo regla a regla («Abrir como»). Se guarda en este navegador, por puerto del PC,
+// que es único en el equipo: {"tcp:8445": {as:"https", path:"/"}}.
+let fwdOpen = ls.get("mv.fwdOpen", {});
+const fwdKey = f => f.proto + ":" + f.hostPort;
+const fwdPref = f => fwdOpen[fwdKey(f)] || null;
+function setFwdPref(f, as, path){
+  const k = fwdKey(f);
+  if (!as || as==="auto") delete fwdOpen[k]; else fwdOpen[k] = {as, path: path||"/"};
+  ls.set("mv.fwdOpen", fwdOpen);
+}
+const autoSSH = f => f.proto==="tcp" && (f.guestPort===22 || /ssh/i.test(f.name));
+const autoWeb = f => f.proto==="tcp" && !autoSSH(f) && ([80,443,8080,8443].includes(f.guestPort) || /https?|web/i.test(f.name));
+const autoHTTPS = f => [443,8443].includes(f.guestPort) || /https/i.test(f.name);
+const autoAs = f => autoSSH(f) ? "ssh" : autoWeb(f) ? (autoHTTPS(f) ? "https" : "http") : "none";
+const fwdAs = f => (f.proto==="tcp" && fwdPref(f)) ? fwdPref(f).as : autoAs(f);
+const isSSHf = f => fwdAs(f)==="ssh";
+const isWebf = f => fwdAs(f)==="http" || fwdAs(f)==="https";
 const fwdHost = f => (f.hostIP && f.hostIP!=="0.0.0.0") ? f.hostIP : "127.0.0.1";
-const webURL = f => ([443,8443].includes(f.guestPort) || /https/i.test(f.name) ? "https" : "http") + "://" + fwdHost(f) + ":" + f.hostPort + "/";
+const webURL = f => { const p = fwdPref(f), path = (p && p.path) || "/";
+  return (fwdAs(f)==="https" ? "https" : "http") + "://" + fwdHost(f) + ":" + f.hostPort + (path.startsWith("/") ? path : "/"+path); };
 function openWeb(uuid, idx){
   const vm = data.vms.find(v=>v.uuid===uuid), f = vm && (vm.forwards||[])[idx]; if (!f) return;
   if (!isLive(vm.state)){ toast(`«${vm.name}» está ${stLabel(vm.state).toLowerCase()}: arráncala para abrir su web`); return; }
