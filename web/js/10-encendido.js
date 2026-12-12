@@ -31,6 +31,9 @@ function openVMMenu(vm, x, y){
   const ssh = (vm.forwards||[]).findIndex(isSSHf), live = isLive(vm.state), ro = !canWrite(vm);
   const items = powerActions(vm).map(([act,ic,label,cls,blk]) => ({ic, label, cls, dis:blk, tip:blk?"Tu usuario no tiene permiso para esto":"", run:()=> act==="focus" ? focusVM(vm.uuid) : doPower(vm.uuid, act)}));
   if (ssh>=0) items.push({sep:true}, {ic:"terminal", label:"Abrir SSH", dis:!live, tip:live?"":"Arranca la máquina primero", run:()=>openSSH(vm.uuid, ssh)});
+  const webs = (vm.forwards||[]).map((f,i)=>[f,i]).filter(([f])=>isWebf(f));
+  if (webs.length) items.push(ssh>=0 ? null : {sep:true}, ...webs.map(([f,i])=>({ic:"link", label:`Abrir ${webURL(f)}`, dis:!live, tip:live?`Regla «${f.name}»: puerto ${f.hostPort} del PC → ${f.guestPort} de la máquina`:"Arranca la máquina primero", run:()=>openWeb(vm.uuid, i)})));
+  for (let k=items.length-1; k>=0; k--) if (!items[k]) items.splice(k,1);
   items.push({sep:true},
     {ic:"pencil", label:"Nombre y descripción…", dis:ro || !isOff(vm.state), tip:ro?"Solo lectura para tu usuario":!isOff(vm.state)?"Apaga la máquina para cambiarlo":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; infoEdit={uuid:vm.uuid, name:vm.name, description:vm.description||""}; renderGraph(); renderInspector(); setTimeout(()=>{ const i=$("#infName"); if (i) i.focus(); },50); }},
     {ic:"save", label:"Tomar instantánea…", dis:ro || !(isOff(vm.state)||live||vm.state==="saved"), tip:ro?"Solo lectura para tu usuario":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; renderGraph(); renderInspector(); takeSnapshot(vm); }},
@@ -80,4 +83,25 @@ async function doPower(uuid, action, btn){
   await loadVMs(); await loadDetails();
   setTimeout(()=>{ if(!editing&&!hwDraft){ loadVMs(); loadDetails(true);} }, 3500);
   setTimeout(()=>{ if(!editing&&!hwDraft){ loadVMs(); loadDetails(true);} }, 10000);
+}
+
+// Botón WEB del mapa: con una sola web la abre; con varias (p. ej. 80 y 443) deja elegir.
+function openWebFromMap(uuid, idx, x, y){
+  const vm = data.vms.find(v=>v.uuid===uuid); if (!vm) return;
+  const webs = (vm.forwards||[]).map((f,i)=>[f,i]).filter(([f])=>isWebf(f));
+  if (webs.length<2 || !isLive(vm.state)){ openWeb(uuid, idx); return; }
+  closeCtxMenu();
+  const m = document.createElement("div"); m.id="ctxmenu"; m.className="ctxmenu"; m.setAttribute("role","menu");
+  m.innerHTML = `<div class="cmh">Abrir web de «${esc(trunc(vm.name,28))}»</div>` + webs.map(([f,i])=>
+    `<button role="menuitem" data-i="${i}" title="Regla «${esc(f.name)}»: puerto ${f.hostPort} del PC → ${f.guestPort} de la máquina">${I("link")}<span style="display:grid;text-align:left;line-height:1.25"><span class="mono">${esc(webURL(f))}</span><span style="font-size:11.5px;color:var(--mute)">«${esc(f.name)}» · puerto ${f.guestPort} de la máquina${webURL(f).startsWith("https")?" · seguro":""}</span></span></button>`).join("");
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8))+"px"; m.style.top = Math.max(8, Math.min(y+8, innerHeight - r.height - 8))+"px";
+  m.addEventListener("click", e=>{ const b=e.target.closest("button[data-i]"); if (!b) return; closeCtxMenu(); openWeb(uuid, +b.dataset.i); });
+  m.addEventListener("keydown", e=>{
+    const bs=[...m.querySelectorAll("button")], k=bs.indexOf(document.activeElement);
+    if (e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); bs[(k+(e.key==="ArrowDown"?1:-1)+bs.length)%bs.length].focus(); }
+    if (e.key==="Escape"){ e.stopPropagation(); closeCtxMenu(); }
+  });
+  const fb = m.querySelector("button"); if (fb) fb.focus({preventScroll:true});
 }

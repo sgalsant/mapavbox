@@ -36,7 +36,7 @@ cv.addEventListener("pointerup", ev=>{
     else if (vm) toast(`«${vm.name}» está ${stLabel(vm.state).toLowerCase()}: arráncala para abrir SSH`);
     return;
   }
-  if (d.kind==="web"){ if (!d.moved){ const [u,i]=d.ref.split("|"); openWeb(u, +i); } return; }
+  if (d.kind==="web"){ if (!d.moved){ const [u,i]=d.ref.split("|"); openWebFromMap(u, +i, ev.clientX, ev.clientY); } return; }
   if (d.kind==="connect" || d.kind==="rewire"){
     wireEnd();
     if (d.moved){ wireDrop(d, ev); return; }

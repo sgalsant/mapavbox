@@ -214,9 +214,9 @@ function svgContent(exp){
     if (webIdx>=0){
       const live=isLive(n.vm.state), f=n.vm.forwards[webIdx], bx=n.w-(sshIdx>=0?142:84), by=n.h-9;
       const more=(n.vm.forwards||[]).filter(isWebf).length-1;
-      g += `<g data-webbtn="${esc(n.vm.uuid)}|${webIdx}" style="cursor:${live?"pointer":"not-allowed"}"><title>${live?`Abrir ${esc(webURL(f))} en el navegador (puerto ${f.guestPort} de la máquina)${more?`\nHay ${more} web más: ábrelas desde «Reenvío de puertos» en el panel derecho`:""}`:"Arranca la máquina para abrir su web"}</title>`+
+      g += `<g data-webbtn="${esc(n.vm.uuid)}|${webIdx}" style="cursor:${live?"pointer":"not-allowed"}"><title>${live?(more?`Tiene ${more+1} webs reenviadas: pulsa para elegir cuál abrir`:`Abrir ${esc(webURL(f))} en el navegador (puerto ${f.guestPort} de la máquina)`):"Arranca la máquina para abrir su web"}</title>`+
            `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#7C3AED":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
-           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">↗ WEB</text></g>`;
+           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">${more?"WEB ▾":"↗ WEB"}</text></g>`;
     }
     if (n.kind==="vm" && !canWrite(n.vm)){
       g += `<g transform="translate(${n.w-22},${n.h-24})"><title>Solo lectura para tu usuario</title><path d="M3 8 V5.5 a4 4 0 0 1 8 0 V8" fill="none" stroke="#B91C1C" stroke-width="1.8"/><rect x="1" y="8" width="12" height="9" rx="2" fill="#B91C1C"/></g>`;
