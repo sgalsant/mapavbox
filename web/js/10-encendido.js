@@ -33,6 +33,7 @@ function openVMMenu(vm, x, y){
   if (ssh>=0) items.push({sep:true}, {ic:"terminal", label:"Abrir SSH", dis:!live, tip:live?"":"Arranca la máquina primero", run:()=>openSSH(vm.uuid, ssh)});
   const webs = (vm.forwards||[]).map((f,i)=>[f,i]).filter(([f])=>isWebf(f));
   if (webs.length) items.push(ssh>=0 ? null : {sep:true}, ...webs.map(([f,i])=>({ic:"link", label:`Abrir ${webURL(f)}`, dis:!live, tip:live?`Regla «${f.name}»: puerto ${f.hostPort} del PC → ${f.guestPort} de la máquina`:"Arranca la máquina primero", run:()=>openWeb(vm.uuid, i)})));
+  if ((vm.forwards||[]).some(f=>!isSSHf(f) && !isWebf(f))) items.push({ic:"link", label:"Otros puertos reenviados…", run:()=>openPortsMenu(vm.uuid, x, y)});
   for (let k=items.length-1; k>=0; k--) if (!items[k]) items.splice(k,1);
   items.push({sep:true},
     {ic:"pencil", label:"Nombre y descripción…", dis:ro || !isOff(vm.state), tip:ro?"Solo lectura para tu usuario":!isOff(vm.state)?"Apaga la máquina para cambiarlo":"", run:()=>{ sel="vm:"+vm.uuid; editing=null; infoEdit={uuid:vm.uuid, name:vm.name, description:vm.description||""}; renderGraph(); renderInspector(); setTimeout(()=>{ const i=$("#infName"); if (i) i.focus(); },50); }},
@@ -104,4 +105,39 @@ function openWebFromMap(uuid, idx, x, y){
     if (e.key==="Escape"){ e.stopPropagation(); closeCtxMenu(); }
   });
   const fb = m.querySelector("button"); if (fb) fb.focus({preventScroll:true});
+}
+
+// Botón «⇄» del mapa: reenvíos que no son SSH ni web (p. ej. IRIS en 8445). Se puede abrir
+// como web (https/http; queda recordado y pasa a ser un botón WEB), copiar la dirección
+// o elegir cómo se abre.
+function openPortsMenu(uuid, x, y){
+  const vm = data.vms.find(v=>v.uuid===uuid); if (!vm) return;
+  const list = (vm.forwards||[]).map((f,i)=>[f,i]).filter(([f])=>!isSSHf(f) && !isWebf(f));
+  if (!list.length) return;
+  closeCtxMenu();
+  const live = isLive(vm.state), off = live ? "" : `disabled title="Arranca la máquina primero"`;
+  const m = document.createElement("div"); m.id="ctxmenu"; m.className="ctxmenu portsmenu"; m.setAttribute("role","menu");
+  m.innerHTML = `<div class="cmh">Puertos reenviados de «${esc(trunc(vm.name,26))}»</div>` + list.map(([f,i])=>{
+    const addr = fwdHost(f)+":"+f.hostPort;
+    return `<div class="pm">
+      <div class="pmh"><span class="mono">${esc(addr)}</span><span class="chip fwp">${esc(f.proto.toUpperCase())}</span></div>
+      <div class="pms">«${esc(f.name)}» · puerto ${f.guestPort} de la máquina</div>
+      <div class="pma">${f.proto==="tcp"?`<button data-a="https" data-i="${i}" ${off}>${I("link")}Abrir https</button><button data-a="http" data-i="${i}" ${off}>${I("link")}Abrir http</button>`:""}<button data-a="copy" data-i="${i}">${I("copy")}Copiar</button>${f.proto==="tcp"?`<button data-a="as" data-i="${i}" title="SSH, web con ruta, sin botón…">${I("sliders")}Más…</button>`:""}</div>
+    </div>`;}).join("") + `<div class="pmf">Al abrirlo como web se recuerda y la próxima vez sale con el botón WEB.</div>`;
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8))+"px"; m.style.top = Math.max(8, Math.min(y+8, innerHeight - r.height - 8))+"px";
+  m.addEventListener("click", e=>{
+    const b = e.target.closest("button[data-a]"); if (!b || b.disabled) return;
+    const i = +b.dataset.i, f = vm.forwards[i]; closeCtxMenu();
+    if (b.dataset.a==="copy") copy(fwdHost(f)+":"+f.hostPort);
+    else if (b.dataset.a==="as") openFwdAs(uuid, i);
+    else { setFwdPref(f, b.dataset.a, "/"); renderGraph(); if (sel==="vm:"+uuid) renderInspector(); openWeb(uuid, i); }
+  });
+  m.addEventListener("keydown", e=>{
+    const bs=[...m.querySelectorAll("button:not(:disabled)")], k=bs.indexOf(document.activeElement);
+    if (["ArrowDown","ArrowRight"].includes(e.key)||["ArrowUp","ArrowLeft"].includes(e.key)){ e.preventDefault(); const d=["ArrowDown","ArrowRight"].includes(e.key)?1:-1; bs[(k+d+bs.length)%bs.length].focus(); }
+    if (e.key==="Escape"){ e.stopPropagation(); closeCtxMenu(); }
+  });
+  const fb = m.querySelector("button:not(:disabled)"); if (fb) fb.focus({preventScroll:true});
 }

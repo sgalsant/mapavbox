@@ -9,7 +9,8 @@ cv.addEventListener("pointerdown", ev=>{
   ev.preventDefault();
   const nEl=ev.target.closest("[data-node]"), eEl=ev.target.closest("[data-edge]");
   const pEl=ev.target.closest("[data-port]"), lEl=ev.target.closest("[data-elabel]"), sEl=ev.target.closest("[data-stub]");
-  const shEl=ev.target.closest("[data-sshbtn]"), wbEl=ev.target.closest("[data-webbtn]");
+  const shEl=ev.target.closest("[data-sshbtn]"), wbEl=ev.target.closest("[data-webbtn]"), ptEl=ev.target.closest("[data-portbtn]");
+  if (ptEl){ drag={kind:"ports", ref:ptEl.dataset.portbtn, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
   if (shEl){ drag={kind:"ssh", ref:shEl.dataset.sshbtn, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
   if (wbEl){ drag={kind:"web", ref:wbEl.dataset.webbtn, sx:ev.clientX, sy:ev.clientY, moved:false}; return; }
   cv.setPointerCapture(ev.pointerId);
@@ -22,7 +23,7 @@ cv.addEventListener("pointerdown", ev=>{
 cv.addEventListener("pointermove", ev=>{
   if (!drag) return;
   if (Math.hypot(ev.clientX-drag.sx, ev.clientY-drag.sy)>4) drag.moved=true;
-  if (!drag.moved || drag.kind==="ssh" || drag.kind==="web") return;
+  if (!drag.moved || drag.kind==="ssh" || drag.kind==="web" || drag.kind==="ports") return;
   if (drag.kind==="connect" || drag.kind==="rewire"){ wireMove(ev); return; }
   if (drag.kind==="node"){ const w=toWorld(ev); pos[drag.id]={x:w.x-drag.dx, y:w.y-drag.dy}; renderGraph(); }
   else { cv.classList.add("panning"); view.x=drag.vx+ev.clientX-drag.sx; view.y=drag.vy+ev.clientY-drag.sy; applyView(); }
@@ -36,6 +37,7 @@ cv.addEventListener("pointerup", ev=>{
     else if (vm) toast(`«${vm.name}» está ${stLabel(vm.state).toLowerCase()}: arráncala para abrir SSH`);
     return;
   }
+  if (d.kind==="ports"){ if (!d.moved) openPortsMenu(d.ref, ev.clientX, ev.clientY); return; }
   if (d.kind==="web"){ if (!d.moved){ const [u,i]=d.ref.split("|"); openWebFromMap(u, +i, ev.clientX, ev.clientY); } return; }
   if (d.kind==="connect" || d.kind==="rewire"){
     wireEnd();

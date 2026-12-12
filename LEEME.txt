@@ -1,4 +1,4 @@
-MapaVBox 4.6 — Mapa de red de VirtualBox
+MapaVBox 4.7 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,13 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.7
+- Mapa: las máquinas con reenvíos que no son SSH ni web (por ejemplo IRIS en
+  el 8445) muestran un botón «⇄ 8445» (o «⇄ N más») junto a SSH y WEB. Al
+  pulsarlo se puede abrir cada uno como web https o http, copiar su dirección
+  o elegir cómo se abre. Al abrirlo como web se recuerda y pasa al botón WEB.
+  El clic derecho sobre la máquina también lo ofrece.
 
 Novedades 4.6
 - Botón WEB del mapa: si la máquina tiene varias webs reenviadas (por ejemplo

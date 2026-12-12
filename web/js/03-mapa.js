@@ -218,6 +218,15 @@ function svgContent(exp){
            `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#7C3AED":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
            `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10.5" font-weight="700" fill="${live?"#fff":"#94A3B8"}">${more?"WEB ▾":"↗ WEB"}</text></g>`;
     }
+    // Botón «⇄ PUERTOS» para el resto de reenvíos (los que no son SSH ni web), p. ej. 8445 de IRIS
+    const otherF = n.kind==="vm" && !exp ? (n.vm.forwards||[]).filter(f=>!isSSHf(f) && !isWebf(f)) : [];
+    if (otherF.length){
+      const live=isLive(n.vm.state), by=n.h-9, bx=n.w-26-(sshIdx>=0?58:0)-(webIdx>=0?58:0)-58;
+      const lab = otherF.length===1 ? "⇄ "+otherF[0].hostPort : "⇄ "+otherF.length+" más";
+      g += `<g data-portbtn="${esc(n.vm.uuid)}" style="cursor:pointer"><title>${otherF.length===1?`Reenvío «${esc(otherF[0].name)}»: puerto ${otherF[0].hostPort} del PC → ${otherF[0].guestPort} de la máquina`:`${otherF.length} reenvíos más (${otherF.map(f=>f.hostPort).join(", ")})`}. Pulsa para abrirlo o copiar la dirección${live?"":" (la máquina está apagada)"}</title>`+
+           `<rect x="${bx}" y="${by}" width="52" height="18" rx="9" fill="${live?"#0369A1":"#fff"}" stroke="${live?"#fff":"#CBD5E1"}" stroke-width="${live?2:1.2}"/>`+
+           `<text x="${bx+26}" y="${by+12.5}" text-anchor="middle" font-family="${MONO}" font-size="10" font-weight="700" fill="${live?"#fff":"#94A3B8"}">${esc(lab)}</text></g>`;
+    }
     if (n.kind==="vm" && !canWrite(n.vm)){
       g += `<g transform="translate(${n.w-22},${n.h-24})"><title>Solo lectura para tu usuario</title><path d="M3 8 V5.5 a4 4 0 0 1 8 0 V8" fill="none" stroke="#B91C1C" stroke-width="1.8"/><rect x="1" y="8" width="12" height="9" rx="2" fill="#B91C1C"/></g>`;
     }

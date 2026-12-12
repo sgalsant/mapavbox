@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.6** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.7** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -67,3 +67,4 @@ Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de 
 - Huellas SSH: `knownhosts.go` (`khName`, `khFilter` entiende entradas cifradas |1|, `knownHostState`, `forgetHostKey`); `/api/ssh` GET con `host`/`port` devuelve `known`, POST `forgetHostKey:true`; el script de PowerShell ofrece borrar y reintentar si ssh sale con 255. Frontend: `forgetHostKey()` en `13-ssh.js`.
 - «Abrir como» de los reenvíos: `fwdOpen` en `01-core.js` (localStorage `mv.fwdOpen`, clave `proto:puertoPC` → {as: http|https|ssh|none, path}); `isSSHf`/`isWebf`/`webURL` lo consultan antes de la detección automática (`autoAs`). Diálogo `openFwdAs` en `13-ssh.js`.
 - Varias webs: `openWebFromMap` en `10-encendido.js` (menú `#ctxmenu` para elegir); `openVMMenu` lista todas las webs. «Guardar como mapa» (`#mapSave`, solo en `isAuto()`) en `09-cabecera.js` copia `selected` y `pos` a un mapa nuevo.
+- Otros puertos: botón `data-portbtn` («⇄») en `03-mapa.js` para los reenvíos que no son SSH ni web; `openPortsMenu` en `10-encendido.js` (abrir https/http guarda la preferencia con `setFwdPref`, copiar, «Más…» → `openFwdAs`).
