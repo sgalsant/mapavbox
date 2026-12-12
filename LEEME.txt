@@ -1,4 +1,4 @@
-MapaVBox 4.5 — Mapa de red de VirtualBox
+MapaVBox 4.6 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,14 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.6
+- Botón WEB del mapa: si la máquina tiene varias webs reenviadas (por ejemplo
+  80 y 443), el botón pasa a «WEB ▾» y al pulsarlo deja elegir cuál abrir.
+  El menú del clic derecho también las lista todas.
+- Mapa «Máquinas encendidas»: nuevo enlace «Guardar como mapa» (en lugar de
+  «Renombrar») que crea un mapa normal con las máquinas que se ven en ese
+  momento y su colocación. Ese mapa ya no cambia al encender o apagar.
 
 Novedades 4.5
 - Reenvío de puertos: cada regla TCP tiene un botón «Abrir como» para elegir

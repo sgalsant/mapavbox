@@ -128,6 +128,7 @@ ul.plain li{padding:7px 0;border-bottom:1px solid #F1F5F9;display:flex;gap:8px;a
 .maplinks{display:flex;gap:4px;margin-top:6px}
 .maplinks button{border:0;background:none;color:var(--accent);cursor:pointer;font-size:12px;padding:2px 3px;border-radius:5px;white-space:nowrap}
 .maplinks button:hover{background:#EEF2FF}
+.maplinks button[hidden]{display:none}
 .maplinks button:disabled{color:#94A3B8;cursor:default;background:none}
 .ibtn{border:1px solid var(--line2);background:#fff;border-radius:8px;width:32px;cursor:pointer;flex:none}
 .ibtn:hover{background:#F1F0EA}

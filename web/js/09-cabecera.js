@@ -139,6 +139,8 @@ function renderMapBar(){
   $("#mapSel").innerHTML = `<option value="${AUTO}" ${isAuto()?"selected":""}>● Máquinas encendidas</option>` +
     mapsDoc.maps.map(m=>`<option value="${esc(m.name)}" ${m.name===mapsDoc.current?"selected":""}>${esc(m.name)}</option>`).join("");
   $("#mapRen").disabled = $("#mapDel").disabled = isAuto();
+  // En «Máquinas encendidas» no se renombra: se ofrece guardarlo como un mapa propio.
+  $("#mapRen").hidden = isAuto(); $("#mapSave").hidden = !isAuto();
 }
 function switchMap(name){
   persistMap();
@@ -163,6 +165,24 @@ $("#mapNew").onclick = async ()=>{
   mapsDoc.maps.push({name:n, vms:[], pos:{}});
   switchMap(n);
   toast("Mapa creado: marca a la izquierda las máquinas que quieres añadir");
+};
+$("#mapSave").onclick = async ()=>{
+  if (!isAuto()) return;
+  const ids = [...selected];
+  if (!ids.length){ toast("No hay ninguna máquina encendida que guardar", true); return; }
+  const d = new Date(), two = n=>String(n).padStart(2,"0");
+  let def = `Encendidas ${two(d.getDate())}-${two(d.getMonth()+1)} ${two(d.getHours())}.${two(d.getMinutes())}`, k = 2;
+  while (mapsDoc.maps.some(m=>m.name.toLowerCase()===def.toLowerCase())) def = def.replace(/ \(\d+\)$/,"") + ` (${k++})`;
+  const n = await askMapName(`Guardar ${ids.length} máquina${ids.length>1?"s":""} como mapa`, def, null);
+  if (!n) return;
+  // Se copian las máquinas que se ven ahora (también las recién apagadas) y la colocación
+  // de todo el mapa, redes incluidas, para que el mapa nuevo se vea igual.
+  const keep = new Set(ids.map(u=>"vm:"+u)), p = {};
+  for (const [id, v] of Object.entries(pos)) if (!id.startsWith("vm:") || keep.has(id)) p[id] = {x:v.x, y:v.y};
+  persistMap();
+  mapsDoc.maps.push({name:n, vms:ids, pos:p});
+  switchMap(n);
+  toast(`Mapa «${n}» guardado con ${ids.length} máquina${ids.length>1?"s":""}. Ya no cambia al encender o apagar máquinas`);
 };
 $("#mapRen").onclick = async ()=>{
   if (isAuto()) return;
