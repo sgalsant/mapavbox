@@ -4,7 +4,7 @@ U="11111111-1111-1111-1111-111111111111"
 async def main():
     shutil.rmtree("/tmp/fakehome", ignore_errors=True); os.makedirs("/tmp/fakehome/docs")
     open("/tmp/fakehome/docs/informe.txt","w").write("hola mundo\n"); open("/tmp/fakehome/.bashrc","w").write("#")
-    os.makedirs("/tmp/pcfiles", exist_ok=True); open("/tmp/pcfiles/apuntes.pdf","w").write("x"*5000)
+    shutil.rmtree("/tmp/pcfiles", ignore_errors=True); os.makedirs("/tmp/pcfiles"); open("/tmp/pcfiles/apuntes.pdf","w").write("x"*5000)
     for d in ("/tmp/fakehome","/tmp/pcfiles"): subprocess.run(["chown","-R","nobody",d])
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
