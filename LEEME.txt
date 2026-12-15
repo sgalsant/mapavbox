@@ -1,4 +1,4 @@
-MapaVBox 4.8 — Mapa de red de VirtualBox
+MapaVBox 4.9 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,23 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.9
+- Actualizaciones: al arrancar, MapaVBox mira en GitHub si hay una versión
+  nueva y, si la hay, pregunta si se quiere actualizar (con sus novedades).
+  · «Actualizar ahora» descarga MapaVBox.exe, comprueba su tamaño y su
+    huella SHA-256, lo pone en lugar del actual y se reinicia solo; la
+    página se recarga con la versión nueva. Mapas, contraseñas y ajustes se
+    conservan.
+  · Si la versión nueva no arranca, vuelve a poner la de antes y sigue
+    funcionando.
+  · Como la descarga la hace el propio MapaVBox (no el navegador) y se
+    arranca directamente, Windows no le pone la marca de «descargado de
+    Internet» y SmartScreen no la bloquea. Se deja en la misma carpeta y con
+    el mismo nombre. Si esa carpeta no es tuya, se guarda en
+    %AppData%\MapaVBox.
+  · «No avisar de esta versión» y, en Ajustes → Actualizaciones, desactivar
+    la comprobación o buscar a mano.
 
 Novedades 4.8
 - Archivos (botón «Archivos» de la cabecera, «Archivos» en las reglas SSH o

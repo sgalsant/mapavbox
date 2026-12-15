@@ -23,6 +23,9 @@ type Config struct {
 	MCP        string `json:"mcp,omitempty"`      // asistentes de IA: "" | read | write
 	MCPToken   string `json:"mcpToken,omitempty"` // clave que exige /mcp
 	Addr       string `json:"addr,omitempty"`     // dirección del último MapaVBox abierto (la usa «-mcp»)
+	// Actualizaciones: "" = comprobar al arrancar, "off" = no comprobar; versión que no se quiere.
+	UpdateCheck string `json:"updateCheck,omitempty"`
+	SkipVersion string `json:"skipVersion,omitempty"`
 }
 
 var (

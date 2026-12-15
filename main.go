@@ -13,6 +13,7 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"net"
@@ -24,7 +25,8 @@ import (
 	"time"
 )
 
-const version = "4.8"
+// version es var para poder probar actualizaciones con -ldflags "-X main.version=…".
+var version = "4.9"
 
 func main() {
 	if tok := os.Getenv("MAPAVBOX_ASKPASS"); tok != "" && len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
@@ -34,6 +36,7 @@ func main() {
 	port := flag.Int("port", 47815, "puerto local (0 = automático)")
 	noBrowser := flag.Bool("no-browser", false, "no abrir el navegador")
 	mcpStdio := flag.Bool("mcp", false, "modo MCP por la entrada/salida estándar (para asistentes de IA)")
+	updatedFrom := flag.Int("updated-from", 0, "uso interno: PID del MapaVBox que se acaba de actualizar")
 	flag.Parse()
 	if *mcpStdio {
 		mcpStdioMain()
@@ -49,9 +52,26 @@ func main() {
 	_, _ = rand.Read(b)
 	token = hex.EncodeToString(b)
 
-	ln, ok := listen(*port, *noBrowser)
-	if !ok {
-		return
+	var ln net.Listener
+	if *updatedFrom > 0 { // arrancado por una actualización: el viejo está soltando el puerto
+		l, err := listenAfterUpdate(*port)
+		if err != nil {
+			fmt.Println("No se puede abrir el puerto tras actualizar:", err)
+			pause()
+			os.Exit(1)
+		}
+		ln = l
+		fmt.Println("Actualizado a la versión", version)
+		go cleanupOldExe()
+	} else {
+		l, ok := listen(*port, *noBrowser)
+		if !ok {
+			return
+		}
+		ln = l
+	}
+	if ta, ok := ln.Addr().(*net.TCPAddr); ok {
+		listenOn = ta.Port
 	}
 	addr := ln.Addr().String()
 	serverAddr = addr
@@ -69,7 +89,11 @@ func main() {
 		}()
 	}
 	srv := &http.Server{Handler: guard(addr, routes()), ReadHeaderTimeout: 10 * time.Second}
+	httpSrv = srv
 	if err := srv.Serve(ln); err != nil {
+		if errors.Is(err, http.ErrServerClosed) {
+			select {} // actualizando: restartInto decide si termina o vuelve a escuchar
+		}
 		fmt.Println("Error:", err)
 		pause()
 	}

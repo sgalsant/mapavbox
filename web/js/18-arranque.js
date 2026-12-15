@@ -18,6 +18,7 @@
       t.textContent = inUse(id) ? "Apagada · se queda mientras la usas" : `Apagada · se quita en ${lingerLeft(id)} s`; });
   }, 1000);
   startLive();
+  setTimeout(()=>{ if (typeof checkUpdateAtStart==="function") checkUpdateAtStart(); }, 1500);
   // sondeo de respaldo (IPs de las Guest Additions); más lento si llegan avisos en vivo
   let lastPoll = 0;
   setInterval(async ()=>{

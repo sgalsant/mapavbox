@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.8** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.9** (`var version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -72,3 +72,4 @@ Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de 
 - Editar reglas: `/api/fwd` acción `edit` (`planFwdEdit`: quitar la vieja + añadir la nueva; `samePort`/`skipName`). Frontend: `editFwd` en `13-ssh.js`.
 - Conflictos de puertos: `portowner_windows.go` (`tcpListeners` con GetExtendedTcpTable, `processName`, `reservedTCPRanges` con netsh) y `portfwd.go` (`holderOf`, `busyWhy`, `forwardConflicts`; `/api/forward` acción `conflicts`). Fuera de Windows se simula con `MAPAVBOX_PORTOWNER` y `MAPAVBOX_PORTRESERVED`. Frontend: `.fwc` bajo cada regla (`refreshFwdConflicts`).
 - Releases: `.github/workflows/release.yml` publica la release al subir una etiqueta `vN.N` (la etiqueta debe coincidir con `const version`). Compila `MapaVBox.exe` y usa como notas `release-notes/vN.N.md` si existe o, si no, la sección «Novedades N.N» de `LEEME.txt`. Para publicar: `git tag v4.9 && git push origin v4.9`, o en GitHub: Actions → «Release» → «Run workflow» (publica la versión de main.go si aún no existe).
+- Actualizaciones: `update.go` (`/api/update` GET = comparar con la release «latest» de GitHub, o `MAPAVBOX_UPDATE_URL`; POST install/skip/check; `installUpdate` descarga, comprueba tamaño, «MZ» y `MapaVBox.exe.sha256`, renombra el actual a `.old` y `restartInto` arranca el nuevo con `-updated-from PID -port N`; si no contesta en 25 s vuelve atrás y `relisten`). El nuevo espera al puerto (`listenAfterUpdate`) y borra el `.old`. Frontend: `29-actualizar.js` (aviso al arrancar, progreso por SSE `type:"update"`, recarga al cambiar `MV.version`; sección en Ajustes). `version` es `var` para probar con `-ldflags "-X main.version=4.9"` (ver `pruebas/actualizar.py`).

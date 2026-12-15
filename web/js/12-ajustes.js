@@ -30,9 +30,11 @@ async function settingsPanel(){
     <div class="row" style="margin-top:8px"><input type="text" id="srFolder" placeholder="Opcional: carpeta, p. ej. ${j.os==="windows"?"D:\\":"/opt"}" style="flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line2);border-radius:8px" spellcheck="false">${browseBtn("srFolder","folder","","Carpeta donde buscar VBoxManage")}<button class="btn" id="srStart">${I("search")}Buscar</button></div>
     <div id="srBox" style="margin-top:8px"></div>`;
   h += `<div class="hint" style="margin-top:12px">La ruta se guarda para tu usuario en <span class="mono" style="word-break:break-all">${esc(j.configFile)}</span>.</div>`;
+  h += `<div class="sect">Actualizaciones</div><div id="updBox"><div class="sub">Comprobando…</div></div>`;
   h += `<div class="sect">Asistentes de IA (MCP)</div><div class="hint" style="margin-top:0">Permite que una IA (Claude u otro cliente MCP) use MapaVBox para ver y configurar tus máquinas.</div><div id="mcpBox"></div>`;
   el.innerHTML = h;
   if (typeof mcpSection==="function") mcpSection();
+  if (typeof updateSection==="function") updateSection(false);
   if (!j.path && !j.candidates.length && !settingsPanel.auto){ settingsPanel.auto = true; startSearch(""); }
   else pollSearch(true);
 }

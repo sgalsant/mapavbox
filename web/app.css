@@ -539,3 +539,14 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 @keyframes spin{to{transform:rotate(360deg)}}
 .fmkeys{font-size:11.5px;color:var(--mute)}
 @media (max-width:900px){.fm{grid-template-columns:1fr;grid-template-rows:1fr auto 1fr}.fmmid{flex-direction:row;justify-content:center}}
+/* actualizaciones */
+.updbody{padding:18px 20px}
+.updnotes{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:13px;line-height:1.45;background:#F8FAFC}
+.updnotes h4{margin:8px 0 4px;font-size:13.5px}
+.updnotes p{margin:4px 0}
+.updnotes ul{margin:4px 0;padding-left:18px}
+.updprog{display:grid;gap:5px;margin-top:10px;font-size:12.5px;color:var(--ink2)}
+.updprog .bar{height:6px;background:#E2E8F0;border-radius:4px;overflow:hidden}
+.updprog .bar i{display:block;height:100%;background:#2563EB;transition:width .3s}
+.updprog .bar.ind i{width:30%!important;animation:fmind 1.3s ease-in-out infinite}
+.updprog.error{color:#B91C1C} .updprog.error .bar i{background:#DC2626}
