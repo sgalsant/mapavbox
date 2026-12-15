@@ -173,3 +173,43 @@ $("#togL").onclick = ()=>togglePanel("L");
 $("#togR").onclick = ()=>togglePanel("R");
 setPanel("L", ls.get("mv.panelL", true), false);
 setPanel("R", ls.get("mv.panelR", true), false);
+
+/* ---------- Ancho de los paneles (arrastrando su borde) ---------- */
+// El ancho se guarda en este navegador; doble clic en el borde vuelve al normal.
+// Con el teclado: flechas izquierda/derecha sobre el borde (Mayús = pasos grandes).
+const PANEL_W = {L:{min:180, max:520, key:"mv.panelLW", prop:"--lw"}, R:{min:280, max:640, key:"mv.panelRW", prop:"--rw"}};
+function setPanelWidth(side, w, save=true){
+  const p = PANEL_W[side], main = document.querySelector("main");
+  const max = Math.min(p.max, Math.max(p.min, innerWidth - 420)); // que quede sitio para el mapa
+  if (w==null){ main.style.removeProperty(p.prop); if (save) ls.set(p.key, null); return; }
+  w = Math.round(Math.max(p.min, Math.min(max, w)));
+  main.style.setProperty(p.prop, w+"px");
+  if (save) ls.set(p.key, w);
+  return w;
+}
+function panelWidth(side){ return (side==="L" ? $("aside.left") : $("aside.right")).getBoundingClientRect().width; }
+for (const side of ["L","R"]){
+  const el = $("#split"+side); if (!el) continue;
+  const saved = ls.get(PANEL_W[side].key, null); if (saved) setPanelWidth(side, saved, false);
+  el.addEventListener("pointerdown", e=>{
+    if (e.button!==0) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, w0 = panelWidth(side);
+    document.body.classList.add("resizing"); el.classList.add("on");
+    const move = ev=>{ const dx = ev.clientX - x0; setPanelWidth(side, side==="L" ? w0+dx : w0-dx, false); applyView(); };
+    const up = ()=>{
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      document.body.classList.remove("resizing"); el.classList.remove("on");
+      setPanelWidth(side, panelWidth(side)); applyView();
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  });
+  el.addEventListener("dblclick", ()=>{ setPanelWidth(side, null); setTimeout(applyView, 50); toast("Ancho normal del panel"); });
+  el.addEventListener("keydown", e=>{
+    if (e.key!=="ArrowLeft" && e.key!=="ArrowRight") return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 60 : 16) * (e.key==="ArrowRight" ? 1 : -1) * (side==="L" ? 1 : -1);
+    setPanelWidth(side, panelWidth(side) + step); applyView();
+  });
+}
+addEventListener("resize", debounce(()=>{ for (const s of ["L","R"]){ const v = ls.get(PANEL_W[s].key, null); if (v) setPanelWidth(s, v, false); } }, 200));

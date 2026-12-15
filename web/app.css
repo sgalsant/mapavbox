@@ -550,3 +550,13 @@ label.choice:has(input:disabled){opacity:.55;cursor:not-allowed}
 .updprog .bar i{display:block;height:100%;background:#2563EB;transition:width .3s}
 .updprog .bar.ind i{width:30%!important;animation:fmind 1.3s ease-in-out infinite}
 .updprog.error{color:#B91C1C} .updprog.error .bar i{background:#DC2626}
+/* paneles con ancho ajustable (arrastrando el borde) */
+main{position:relative}
+.split{position:absolute;top:0;bottom:0;width:8px;z-index:6;cursor:col-resize;touch-action:none}
+.split.l{left:calc(var(--lw) - 4px)} .split.r{right:calc(var(--rw) - 4px)}
+.split::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background .15s}
+.split:hover::after,.split:focus-visible::after,body.resizing .split.on::after{background:#93C5FD}
+.split:focus-visible{outline:none}
+body.hideL .split.l,body.hideR .split.r{display:none}
+body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important}
+body.resizing main{transition:none}
