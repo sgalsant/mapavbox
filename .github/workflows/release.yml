@@ -1,4 +1,7 @@
-# Publica una release cuando se sube una etiqueta vN.N (por ejemplo: git tag v4.9 && git push origin v4.9).
+# Publica una release de dos maneras:
+#  - subiendo una etiqueta vN.N (git tag v4.9 && git push origin v4.9), o
+#  - desde GitHub: pestaña Actions → «Release» → «Run workflow» (también desde el móvil):
+#    publica la versión que diga main.go en la rama elegida.
 # Compila MapaVBox.exe para Windows, comprueba que la versión del código coincide con la etiqueta
 # y usa como notas la sección «Novedades N.N» de LEEME.txt.
 name: Release
@@ -6,6 +9,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,12 +26,21 @@ jobs:
 
       - name: Comprobar la versión
         run: |
-          tag="${GITHUB_REF_NAME#v}"
           code=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
-          if [ "$tag" != "$code" ]; then
-            echo "::error::La etiqueta es v$tag pero main.go dice la versión $code"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            if [ "$tag" != "$code" ]; then
+              echo "::error::La etiqueta es v$tag pero main.go dice la versión $code"
+              exit 1
+            fi
+          fi
+          echo "TAG=v$code" >> "$GITHUB_ENV"
+          if gh release view "v$code" >/dev/null 2>&1; then
+            echo "::error::Ya existe la release v$code: sube la versión en main.go antes de publicar"
             exit 1
           fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Probar
         run: |
@@ -40,7 +53,7 @@ jobs:
 
       - name: Notas de la versión
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${TAG#v}"
           {
             echo "Descarga **MapaVBox.exe** y ábrelo. No necesita instalación ni permisos de administrador."
             echo
@@ -56,5 +69,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -f release-notes/${GITHUB_REF_NAME}.md ]; then cp release-notes/${GITHUB_REF_NAME}.md notas.md; fi
-          gh release create "$GITHUB_REF_NAME" MapaVBox.exe --title "MapaVBox ${GITHUB_REF_NAME#v}" --notes-file notas.md --latest
+          if [ -f "release-notes/$TAG.md" ]; then cp "release-notes/$TAG.md" notas.md; fi
+          gh release create "$TAG" MapaVBox.exe --target "$GITHUB_SHA" --title "MapaVBox ${TAG#v}" --notes-file notas.md --latest
