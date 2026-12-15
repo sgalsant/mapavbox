@@ -30,7 +30,8 @@ function openVMMenu(vm, x, y){
   closeCtxMenu();
   const ssh = (vm.forwards||[]).findIndex(isSSHf), live = isLive(vm.state), ro = !canWrite(vm);
   const items = powerActions(vm).map(([act,ic,label,cls,blk]) => ({ic, label, cls, dis:blk, tip:blk?"Tu usuario no tiene permiso para esto":"", run:()=> act==="focus" ? focusVM(vm.uuid) : doPower(vm.uuid, act)}));
-  if (ssh>=0) items.push({sep:true}, {ic:"terminal", label:"Abrir SSH", dis:!live, tip:live?"":"Arranca la máquina primero", run:()=>openSSH(vm.uuid, ssh)});
+  if (ssh>=0) items.push({sep:true}, {ic:"terminal", label:"Abrir SSH", dis:!live, tip:live?"":"Arranca la máquina primero", run:()=>openSSH(vm.uuid, ssh)},
+    {ic:"folder", label:"Transferir archivos…", dis:!live, tip:live?"Copiar archivos por SCP entre este PC y la máquina":"Arranca la máquina primero", run:()=>openFiles({kind:"pc"}, {kind:"vm", uuid:vm.uuid, fwd:ssh})});
   const webs = (vm.forwards||[]).map((f,i)=>[f,i]).filter(([f])=>isWebf(f));
   if (webs.length) items.push(ssh>=0 ? null : {sep:true}, ...webs.map(([f,i])=>({ic:"link", label:`Abrir ${webURL(f)}`, dis:!live, tip:live?`Regla «${f.name}»: puerto ${f.hostPort} del PC → ${f.guestPort} de la máquina`:"Arranca la máquina primero", run:()=>openWeb(vm.uuid, i)})));
   if ((vm.forwards||[]).some(f=>!isSSHf(f) && !isWebf(f))) items.push({ic:"link", label:"Otros puertos reenviados…", run:()=>openPortsMenu(vm.uuid, x, y)});

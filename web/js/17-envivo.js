@@ -11,6 +11,7 @@ function startLive(){
   es.onmessage = ev=>{
     let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
     if (m.type==="capture"){ if (typeof onCaptureEvent==="function") onCaptureEvent(m); return; }
+    if (m.type==="files"){ if (typeof onFilesEvent==="function") onFilesEvent(m); return; }
     if (m.type==="mcp"){ if (typeof onMCPEvent==="function") onMCPEvent(m); return; }
     if (m.type!=="change") return;
     clearTimeout(liveRefresh);

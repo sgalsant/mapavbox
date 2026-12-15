@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+# ssh simulado: ejecuta la orden aquí mismo (el «remoto» es este equipo) y comprueba la contraseña.
+import os, sys, subprocess
+args=sys.argv[1:]; opts=[]; i=0; target=None; rest=[]
+while i<len(args):
+    a=args[i]
+    if a in ("-o","-p","-P"): opts.append((a,args[i+1])); i+=2; continue
+    if a in ("-T","-V"):
+        if a=="-V": print("OpenSSH_9.5p1, fake", file=sys.stderr); sys.exit(0)
+        i+=1; continue
+    target=a; rest=args[i+1:]; break
+o={k.split("=")[0]:k.split("=")[1] for f,k in opts if f=="-o"}
+want=open("/tmp/fakessh2/pass").read().strip() if os.path.exists("/tmp/fakessh2/pass") else ""
+if want:
+    if o.get("BatchMode")=="yes" or not os.environ.get("SSH_ASKPASS"):
+        print(target+": Permission denied (publickey,password).", file=sys.stderr); sys.exit(255)
+    got=subprocess.run([os.environ["SSH_ASKPASS"], target+"'s password: "], capture_output=True, text=True, env=os.environ).stdout.strip()
+    if got!=want:
+        print(target+": Permission denied (publickey,password).", file=sys.stderr); sys.exit(255)
+env=dict(os.environ, HOME="/tmp/fakehome")
+os.makedirs("/tmp/fakehome", exist_ok=True)
+r=subprocess.run(["bash","-c"," ".join(rest)], env=env, cwd="/tmp/fakehome")
+sys.exit(r.returncode)

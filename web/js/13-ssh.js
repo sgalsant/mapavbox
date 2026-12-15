@@ -34,13 +34,17 @@ function fwdSection(vm){
   if (!F.length) h += `<div class="hint" style="margin-top:0">No tiene reglas. Para entrar desde el PC a una máquina en NAT (por ejemplo por SSH) hay que reenviar un puerto del PC a uno de la máquina, como 2222 → 22.</div>`;
   h += `<ul class="plain">` + F.map((f,i)=>{
     const ssh = isSSHf(f), web = isWebf(f), t = targets.find(x=>x.via===f.via && x.slot===f.slot);
-    return `<li class="fwr"><div class="fwh"><b>${esc(f.name)}</b><span class="chip fwp">${esc(f.proto.toUpperCase())}</span><span class="sp"></span>
-      ${ssh?`<button class="btn sm ${live?"pri":""}" data-ssh="${vm.uuid}|${i}" ${live?"":'disabled title="Arranca la máquina primero"'}>${I("terminal")}Abrir SSH</button>`:""}
+    const editing = fwdDraft && fwdDraft.uuid===vm.uuid && fwdDraft.edit && fwdDraft.edit.idx===i;
+    return `<li class="fwr${editing?" editing":""}"><div class="fwh"><b>${esc(f.name)}</b><span class="chip fwp">${esc(f.proto.toUpperCase())}</span><span class="sp"></span>
+      ${ssh?`<button class="btn sm ${live?"pri":""}" data-ssh="${vm.uuid}|${i}" ${live?"":'disabled title="Arranca la máquina primero"'}>${I("terminal")}Abrir SSH</button><button class="btn sm" data-files="${vm.uuid}|${i}" ${live?'title="Copiar archivos por SCP entre este PC y la máquina"':'disabled title="Arranca la máquina primero"'}>${I("folder")}Archivos</button>`:""}
       ${web?`<button class="btn sm" data-web="${vm.uuid}|${i}" ${live?`title="${esc(webURL(f))}"`:'disabled title="Arranca la máquina primero"'}>${I("link")}Abrir web</button>`:""}
+      <button class="btn sm ico" data-fwdedit="${vm.uuid}|${i}" title="Cambiar esta regla (puertos, nombre, protocolo)" ${canEditFwd(vm,t)?"":"disabled"}>${I("pencil")}</button>
       <button class="btn sm ico dan" data-fwddel="${vm.uuid}|${i}" title="Quitar esta regla" ${canEditFwd(vm,t)?"":"disabled"}>${I("trash")}</button></div>
       <div class="fwa"><span class="mono">${esc(f.hostIP||"127.0.0.1")}:${f.hostPort}</span><span class="arr">→</span><span class="mono">${esc(f.guestIP||"máquina")}:${f.guestPort}</span></div>
+      ${fwcHTML(vm, i)}
       <div class="fwm"><span>Adap. ${f.slot} · ${f.via==="nat"?"NAT":"Red NAT «"+esc(f.network)+"»"}</span>${f.proto==="tcp"?`<button class="fwas${fwdPref(f)?" set":""}" data-fwdas="${vm.uuid}|${i}" title="Elegir cómo se abre esta regla">${I("sliders")}${esc(fwdAsLabel(f))}</button>`:""}</div></li>`;
   }).join("") + `</ul>`;
+  refreshFwdConflicts(vm);
   if (fwdDraft && fwdDraft.uuid===vm.uuid) h += fwdForm(vm, targets);
   else if (targets.length) h += `<button class="btn sm" id="fwdAdd" ${targets.some(t=>canEditFwd(vm,t))?"":'disabled title="Solo lectura para tu usuario, o la máquina está cambiando de estado"'}>${I("plus")}Añadir regla</button>`;
   return h;
@@ -51,8 +55,10 @@ function fwdForm(vm, targets){
   const needIP = t.via==="natnetwork";
   if (needIP && !d.guestIP) d.guestIP = t.guestIP;
   const sel = (id, opts, v) => `<select id="${id}">${opts.map(o=>`<option value="${esc(o[0])}" ${String(o[0])===String(v)?"selected":""}>${esc(o[1])}</option>`).join("")}</select>`;
-  const taken = usedHostPorts().has(d.proto+":"+d.hostPort);
+  const taken = fwdTaken(d);
+  const ed = d.edit;
   return `<form class="ed" id="fwdForm" style="border:1px solid var(--ink);border-radius:12px;margin-top:8px" onsubmit="return false">
+    ${ed?`<div style="font-weight:700;display:flex;gap:6px;align-items:center">${I("pencil")}Cambiar la regla «${esc(ed.rule.name)}»</div><div class="hint" style="margin-top:0">Se quita la regla de antes y se pone la nueva${isLive(vm.state)?" (con la máquina encendida, sin reiniciarla)":""}.</div>`:""}
     <label>Servicio${sel("fwPreset", FWD_PRESETS.map((p,i)=>[i, p[0]+(p[2]?` (puerto ${p[2]})`:"")]), d.preset)}</label>
     ${targets.length>1?`<label>Adaptador${sel("fwTarget", targets.map(x=>[x.key,x.label]), d.target)}</label>`:`<div class="hint">${esc(t.label)}</div>`}
     <div class="row" style="flex-wrap:nowrap">
@@ -66,11 +72,24 @@ function fwdForm(vm, targets){
     <div class="hint" id="fwWarn" style="color:var(--warn);${taken?"":"display:none"}">El puerto ${d.hostPort} del PC ya está reenviado a otra máquina: solo funcionará en una de ellas.</div>
     <div class="hint">Para conectarte desde este PC usarás <span class="mono">127.0.0.1:${d.hostPort}</span>.${d.hostPort<1024?" Los puertos menores de 1024 pueden fallar sin permisos de administrador.":""}</div>
     <div><div class="hint" style="margin-bottom:4px">Se ejecutará:</div><div class="cmd" id="fwPrev">…</div></div>
-    <div class="row"><button type="button" class="btn pri" id="fwSave" disabled>${I("plus")}Añadir regla</button><button type="button" class="btn" id="fwCancel">Cancelar</button></div>
+    <div class="row"><button type="button" class="btn pri" id="fwSave" disabled>${ed?I("check")+"Guardar cambios":I("plus")+"Añadir regla"}</button><button type="button" class="btn" id="fwCancel">Cancelar</button></div>
   </form>`;
 }
 function fwdPayload(vm, action, rule, t){
   return {uuid:vm.uuid, slot:t.slot, via:t.via, network:t.network||"", action, rule};
+}
+// Al editar: quitar la regla de antes (en su adaptador) y poner la nueva.
+function fwdEditPayload(vm, rule, t, old, ot){
+  return {...fwdPayload(vm, "edit", rule, t), old, oldSlot:ot.slot, oldVia:ot.via, oldNetwork:ot.network||""};
+}
+// ¿El puerto del PC ya lo usa otra regla? (al editar, la propia regla no cuenta)
+function fwdTaken(d){
+  const k = d.proto+":"+(+d.hostPort);
+  if (d.edit && d.edit.rule.proto+":"+d.edit.rule.hostPort===k) return false;
+  return usedHostPorts().has(k);
+}
+function payloadFor(vm, d, rule, t){
+  return d.edit ? fwdEditPayload(vm, rule, t, d.edit.rule, d.edit.t) : fwdPayload(vm, "add", rule, t);
 }
 function fwdDraftRule(){
   const d = fwdDraft;
@@ -80,7 +99,7 @@ function fwdDraftRule(){
 const fwdPreview = debounce(async ()=>{
   const p = $("#fwPrev"); if (!p || !fwdDraft) return;
   const vm = data.vms.find(v=>v.uuid===fwdDraft.uuid), t = fwdTargets(vm).find(x=>x.key===fwdDraft.target);
-  const j = await apiSafe("/api/fwd", {...fwdPayload(vm, "add", fwdDraftRule(), t), dryRun:true});
+  const j = await apiSafe("/api/fwd", {...payloadFor(vm, fwdDraft, fwdDraftRule(), t), dryRun:true});
   if (!$("#fwPrev")) return;
   p.textContent = j.ok ? j.commands.map(c=>c.cmd).join("\n") : "⚠ "+j.error;
   p.style.color = j.ok ? "" : "#FCA5A5";
@@ -106,6 +125,15 @@ function startFwd(vm){
   fwdDraft = {uuid:vm.uuid, preset:0, name:uniqueRuleName(vm, "ssh"), proto:p[1], hostPort, autoPort:hostPort, guestPort:p[2], guestIP:"", target:t.key};
   renderInspector(); suggestHostPort(hostPort);
 }
+function editFwd(uuid, idx){
+  const vm = data.vms.find(v=>v.uuid===uuid), f = vm && (vm.forwards||[])[idx]; if (!f) return;
+  const targets = fwdTargets(vm), t = targets.find(x=>x.via===f.via && x.slot===f.slot) || {slot:f.slot, via:f.via, network:f.network, key:`${f.via}:${f.slot}`};
+  const pi = FWD_PRESETS.findIndex(p=>p[2]===f.guestPort && p[1]===f.proto);
+  const rule = {name:f.name, proto:f.proto, hostIP:f.hostIP, hostPort:f.hostPort, guestIP:f.guestIP, guestPort:f.guestPort};
+  fwdDraft = {uuid, preset: pi>=0 ? pi : FWD_PRESETS.length-1, name:f.name, proto:f.proto, hostPort:f.hostPort, autoPort:-1, guestPort:f.guestPort, guestIP:f.guestIP||"", target:t.key, edit:{idx, rule, t}};
+  renderInspector();
+  const fm = $("#fwdForm"); if (fm) fm.scrollIntoView({block:"nearest", behavior:"smooth"});
+}
 function fwdSync(changedPreset){
   const d = fwdDraft;
   if (changedPreset){
@@ -116,13 +144,26 @@ function fwdSync(changedPreset){
   d.hostPort = $("#fwHost").value.trim(); d.guestPort = $("#fwGuest").value.trim(); d.proto = $("#fwProto").value; d.name = $("#fwName").value;
   if ($("#fwTarget") && $("#fwTarget").value!==d.target){ d.target = $("#fwTarget").value; d.guestIP=""; renderInspector(); return; }
   if ($("#fwIP")) d.guestIP = $("#fwIP").value;
-  const taken = usedHostPorts().has(d.proto+":"+(+d.hostPort));
+  const taken = fwdTaken(d);
   $("#fwWarn").style.display = taken ? "" : "none";
   fwdPreview();
 }
 async function saveFwd(){
-  const vm = data.vms.find(v=>v.uuid===fwdDraft.uuid), t = fwdTargets(vm).find(x=>x.key===fwdDraft.target), rule = fwdDraftRule();
+  const d = fwdDraft, vm = data.vms.find(v=>v.uuid===d.uuid), t = fwdTargets(vm).find(x=>x.key===d.target), rule = fwdDraftRule();
   $("#fwSave").disabled = true;
+  if (d.edit){
+    const old = d.edit.rule, ot = d.edit.t;
+    const j = await apiSafe("/api/fwd", fwdEditPayload(vm, rule, t, old, ot));
+    logCommands(j);
+    if (!j.ok){ toast(j.error, true); $("#fwSave").disabled=false; return; }
+    // si cambió el puerto, «Abrir como» sigue a la regla
+    const pk = old.proto+":"+old.hostPort, nk = rule.proto+":"+rule.hostPort;
+    if (pk!==nk && fwdOpen[pk]){ fwdOpen[nk] = fwdOpen[pk]; delete fwdOpen[pk]; ls.set("mv.fwdOpen", fwdOpen); }
+    pushUndo(`cambio de la regla «${old.name}» de «${vm.name}»`, async ()=>{ const r=await apiSafe("/api/fwd", fwdEditPayload(vm, old, ot, rule, t)); logCommands(r); if (!r.ok) toast(r.error,true); return r.ok; });
+    fwdDraft = null; offerUndo(`Regla «${rule.name}» cambiada: ${rule.hostPort} → ${rule.guestPort}`);
+    await loadDetails(false, true);
+    return;
+  }
   const j = await apiSafe("/api/fwd", fwdPayload(vm, "add", rule, t));
   logCommands(j);
   if (!j.ok){ toast(j.error, true); $("#fwSave").disabled=false; return; }
@@ -146,7 +187,8 @@ $("#insp").addEventListener("click", e=>{
   if (e.target.closest("#fwdAdd")){ const vm=nodeById.get(sel).vm; startFwd(vm); return; }
   if (e.target.closest("#fwCancel")){ fwdDraft=null; renderInspector(); return; }
   if (e.target.closest("#fwSave")){ saveFwd(); return; }
-  const d = e.target.closest("[data-fwddel]"); if (d){ const [u,i]=d.dataset.fwddel.split("|"); deleteFwd(u, +i); }
+  const d = e.target.closest("[data-fwddel]"); if (d){ const [u,i]=d.dataset.fwddel.split("|"); deleteFwd(u, +i); return; }
+  const ed = e.target.closest("[data-fwdedit]"); if (ed){ const [u,i]=ed.dataset.fwdedit.split("|"); editFwd(u, +i); }
 });
 $("#insp").addEventListener("input", e=>{ if (fwdDraft && e.target.closest("#fwdForm") && e.target.id!=="fwPreset") fwdSync(false); });
 $("#insp").addEventListener("change", e=>{ if (!fwdDraft || !e.target.closest("#fwdForm")) return; if (e.target.id==="fwPreset") fwdSync(true); else if (e.target.id==="fwTarget"||e.target.id==="fwProto") fwdSync(false); });
@@ -253,3 +295,27 @@ function openFwdAs(uuid, idx){
   };
 }
 $("#insp").addEventListener("click", e=>{ const b=e.target.closest("[data-fwdas]"); if (b){ const [u,i]=b.dataset.fwdas.split("|"); openFwdAs(u, +i); } });
+
+/* ---------- Conflictos de puertos del PC ---------- */
+// El servidor mira, para cada regla TCP, si su puerto del PC lo tiene otra máquina encendida,
+// un programa (con su nombre y PID) o un rango que Windows reserva. Se guarda unos segundos.
+const fwcCache = new Map(); // uuid → {at, key, list}
+function fwcHTML(vm, i){
+  const c = fwcCache.get(vm.uuid), it = c && c.list.find(x=>x.index===i);
+  return `<div class="fwc ${it?it.level:""}" data-fwc="${vm.uuid}|${i}" ${it?"":"hidden"}>${it?I(it.level==="info"?"info":"alert")+`<span>${esc(it.text)}</span>`:""}</div>`;
+}
+function refreshFwdConflicts(vm){
+  if (!(vm.forwards||[]).some(f=>f.proto==="tcp")) return;
+  const key = vm.state + "|" + (vm.forwards||[]).map(f=>f.proto+f.hostPort+f.name).join(","), c = fwcCache.get(vm.uuid);
+  if (c && c.key===key && Date.now()-c.at < 6000) return;
+  if (c && c.loading) return;
+  fwcCache.set(vm.uuid, {...(c||{list:[]}), loading:true, at:c?c.at:0, key:c?c.key:""});
+  apiSafe("/api/forward", {uuid:vm.uuid, action:"conflicts"}).then(j=>{
+    fwcCache.set(vm.uuid, {at:Date.now(), key, list: j.ok ? (j.conflicts||[]) : [], loading:false});
+    for (const el of document.querySelectorAll(`[data-fwc^="${vm.uuid}|"]`)){
+      const i = +el.dataset.fwc.split("|")[1], it = (j.conflicts||[]).find(x=>x.index===i);
+      el.hidden = !it; el.className = "fwc " + (it?it.level:"");
+      el.innerHTML = it ? I(it.level==="info"?"info":"alert")+`<span>${esc(it.text)}</span>` : "";
+    }
+  });
+}

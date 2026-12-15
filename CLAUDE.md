@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.7** (`const version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.8** (`const version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -68,3 +68,6 @@ Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de 
 - «Abrir como» de los reenvíos: `fwdOpen` en `01-core.js` (localStorage `mv.fwdOpen`, clave `proto:puertoPC` → {as: http|https|ssh|none, path}); `isSSHf`/`isWebf`/`webURL` lo consultan antes de la detección automática (`autoAs`). Diálogo `openFwdAs` en `13-ssh.js`.
 - Varias webs: `openWebFromMap` en `10-encendido.js` (menú `#ctxmenu` para elegir); `openVMMenu` lista todas las webs. «Guardar como mapa» (`#mapSave`, solo en `isAuto()`) en `09-cabecera.js` copia `selected` y `pos` a un mapa nuevo.
 - Otros puertos: botón `data-portbtn` («⇄») en `03-mapa.js` para los reenvíos que no son SSH ni web; `openPortsMenu` en `10-encendido.js` (abrir https/http guarda la preferencia con `setFwdPref`, copiar, «Más…» → `openFwdAs`).
+- Archivos (SCP): `files.go` (`/api/files`: ls/mkdir/rm/rename/copy/login/logout/cancel/dismiss; `resolveRemote` toma usuario y contraseña de `credenciales.json` o de `fsPass` en memoria; `runSSH`/`runSCP` con SSH_ASKPASS de un solo uso; VM→VM pasa por una carpeta temporal del PC; trabajos `fsJob` anunciados por SSE `type:"files"`) + `web/js/28-archivos.js` (`openFiles(izq, der)`, paneles `FM.panes`, cola `renderJobs`). Pruebas con `pruebas/ssh_simulado/` (ssh y scp falsos).
+- Editar reglas: `/api/fwd` acción `edit` (`planFwdEdit`: quitar la vieja + añadir la nueva; `samePort`/`skipName`). Frontend: `editFwd` en `13-ssh.js`.
+- Conflictos de puertos: `portowner_windows.go` (`tcpListeners` con GetExtendedTcpTable, `processName`, `reservedTCPRanges` con netsh) y `portfwd.go` (`holderOf`, `busyWhy`, `forwardConflicts`; `/api/forward` acción `conflicts`). Fuera de Windows se simula con `MAPAVBOX_PORTOWNER` y `MAPAVBOX_PORTRESERVED`. Frontend: `.fwc` bajo cada regla (`refreshFwdConflicts`).

@@ -1,4 +1,4 @@
-MapaVBox 4.7 — Mapa de red de VirtualBox
+MapaVBox 4.8 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,29 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.8
+- Archivos (botón «Archivos» de la cabecera, «Archivos» en las reglas SSH o
+  «Transferir archivos…» del clic derecho): gestor de dos paneles al estilo
+  WinSCP. En cada lado se elige «Este PC» o una máquina con SSH reenviado.
+  · Navegar por carpetas, ver ocultos, elegir varios (Ctrl/Mayús).
+  · Copiar con los botones, con F5 o arrastrando de un lado al otro (sobre
+    una carpeta, se copia dentro). Avisa antes de reemplazar.
+  · Carpeta nueva (F7), renombrar (F2) y borrar (Supr) en los dos lados.
+  · Entre dos máquinas la copia pasa por el PC, así funciona aunque no se
+    vean entre sí. Dentro de la misma máquina usa cp.
+  · Pide usuario y contraseña la primera vez (puede recordarlos cifrados) y
+    usa el scp/ssh de Windows. Las copias van en segundo plano con progreso,
+    se pueden cancelar y muestran el comando scp equivalente.
+  · Necesita máquinas Linux (usa ls/find, mkdir, mv, rm y cp de la máquina).
+- Reenvío de puertos: botón «Editar» (lápiz) en cada regla para cambiar
+  puertos, protocolo o nombre. Quita la regla de antes y pone la nueva (con
+  Deshacer), también con la máquina encendida.
+- Conflictos de puertos del PC: debajo de cada regla se avisa si su puerto
+  lo tiene otra máquina encendida (y cuál), un programa del PC (nombre y
+  PID, por ejemplo «java.exe (PID 4321)») o un rango reservado por Windows
+  (Hyper-V, WSL, Docker). Los mismos detalles salen al crear o editar una
+  regla y al arrancar una máquina.
 
 Novedades 4.7
 - Mapa: las máquinas con reenvíos que no son SSH ni web (por ejemplo IRIS en

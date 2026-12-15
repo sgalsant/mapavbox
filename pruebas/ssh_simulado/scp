@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+import os, sys, subprocess, re
+args=sys.argv[1:]; files=[]; i=0; opts={}
+while i<len(args):
+    a=args[i]
+    if a in ("-o","-P"):
+        if a=="-o": k,v=args[i+1].split("=",1); opts[k]=v
+        i+=2; continue
+    if a in ("-r","-p"): i+=1; continue
+    files.append(a); i+=1
+open("/tmp/fakessh2/env.log","a").write(repr({k:v for k,v in os.environ.items() if "ASK" in k or k=="DISPLAY"})+"\n")
+want=open("/tmp/fakessh2/pass").read().strip() if os.path.exists("/tmp/fakessh2/pass") else ""
+if want:
+    got=subprocess.run([os.environ.get("SSH_ASKPASS","false"), "pw"], capture_output=True, text=True).stdout.strip() if os.environ.get("SSH_ASKPASS") else ""
+    if got!=want: print("Permission denied (password).", file=sys.stderr); sys.exit(1)
+open("/tmp/fakessh2/scp.log","a").write(repr(sys.argv[1:])+"\n")
+strip=lambda s: re.sub(r"^[^/@:]+@[^:]+:", "", s)
+files=[strip(f) for f in files]
+r=subprocess.run(["cp","-r","-p","--"]+files)
+sys.exit(r.returncode)

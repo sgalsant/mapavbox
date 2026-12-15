@@ -106,9 +106,17 @@ type FwdChange struct {
 	Slot    int     `json:"slot"`
 	Via     string  `json:"via"`     // nat | natnetwork
 	Network string  `json:"network"` // Red NAT (solo via=natnetwork)
-	Action  string  `json:"action"`  // add | delete
+	Action  string  `json:"action"`  // add | delete | edit
 	Rule    PortFwd `json:"rule"`
 	DryRun  bool    `json:"dryRun"`
+	// Para editar: la regla de antes y dónde estaba (se quita y se pone la nueva).
+	Old        *PortFwd `json:"old,omitempty"`
+	OldSlot    int      `json:"oldSlot,omitempty"`
+	OldVia     string   `json:"oldVia,omitempty"`
+	OldNetwork string   `json:"oldNetwork,omitempty"`
+
+	skipName string // regla que se está editando: no cuenta como «ya existe» ni como puerto ocupado
+	samePort bool   // el puerto del PC no cambia: lo ocupa la propia regla (VirtualBox ya escucha en él)
 }
 
 var reRuleName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
@@ -136,6 +144,9 @@ func validRule(r PortFwd, del bool) error {
 
 // planFwd prepara el comando para añadir o quitar una regla de reenvío.
 func planFwd(c FwdChange) ([][]string, VM, error) {
+	if c.Action == "edit" {
+		return planFwdEdit(c)
+	}
 	r := c.Rule
 	del := c.Action == "delete"
 	if c.Action != "add" && !del {
@@ -150,7 +161,7 @@ func planFwd(c FwdChange) ([][]string, VM, error) {
 	}
 	// El puerto del PC no debe usarlo otra regla (de cualquier máquina o Red NAT) ni otro programa.
 	if h := strings.TrimSpace(r.HostIP); !del && r.Proto == "tcp" && (h == "" || h == "127.0.0.1" || h == "0.0.0.0") {
-		if p := portProblem(r.HostPort, allForwardUses(), vm.UUID, ""); p != "" {
+		if p := portProblemOpt(r.HostPort, allForwardUses(), vm.UUID, c.skipName, !c.samePort); p != "" {
 			return nil, vm, errors.New(p + ". Elige otro puerto del PC")
 		}
 	}
@@ -185,7 +196,7 @@ func planFwd(c FwdChange) ([][]string, VM, error) {
 	}
 	if !del {
 		for _, f := range vm.Forwards {
-			if f.Via == "nat" && f.Slot == c.Slot && strings.EqualFold(f.Name, r.Name) {
+			if f.Via == "nat" && f.Slot == c.Slot && strings.EqualFold(f.Name, r.Name) && !strings.EqualFold(f.Name, c.skipName) {
 				return nil, vm, fmt.Errorf("ya hay una regla llamada «%s» en ese adaptador", r.Name)
 			}
 		}
@@ -205,6 +216,37 @@ func planFwd(c FwdChange) ([][]string, VM, error) {
 		return [][]string{{"controlvm", c.UUID, "natpf" + s, arg}}, vm, nil
 	}
 	return nil, vm, fmt.Errorf("la máquina está en estado «%s»: arráncala o apágala para cambiar el reenvío", vm.State)
+}
+
+// planFwdEdit cambia una regla: quita la de antes y añade la nueva (puede cambiar de adaptador).
+func planFwdEdit(c FwdChange) ([][]string, VM, error) {
+	if c.Old == nil {
+		return nil, VM{}, errors.New("falta la regla que se quiere cambiar")
+	}
+	o := *c.Old
+	oldVia, oldSlot, oldNet := c.OldVia, c.OldSlot, c.OldNetwork
+	if oldVia == "" {
+		oldVia, oldSlot, oldNet = c.Via, c.Slot, c.Network
+	}
+	del, vm, err := planFwd(FwdChange{UUID: c.UUID, Slot: oldSlot, Via: oldVia, Network: oldNet, Action: "delete", Rule: o})
+	if err != nil {
+		return nil, vm, err
+	}
+	sameTarget := oldVia == c.Via && oldSlot == c.Slot && strings.EqualFold(oldNet, c.Network)
+	add := c
+	add.Action, add.Old = "add", nil
+	if sameTarget {
+		add.skipName = o.Name
+	}
+	add.samePort = o.HostPort == c.Rule.HostPort && o.Proto == c.Rule.Proto
+	if add.samePort || sameTarget {
+		add.skipName = o.Name
+	}
+	addPlan, vm, err := planFwd(add)
+	if err != nil {
+		return nil, vm, err
+	}
+	return append(del, addPlan...), vm, nil
 }
 
 // handleFwd añade o quita una regla de reenvío de puertos.
@@ -232,6 +274,8 @@ func handleFwd(w http.ResponseWriter, r *http.Request) {
 	verb := "Reenvío · añadir"
 	if c.Action == "delete" {
 		verb = "Reenvío · quitar"
+	} else if c.Action == "edit" {
+		verb = "Reenvío · cambiar"
 	}
 	if c.Via == "natnetwork" { // la regla es de la Red NAT, no de la máquina: sin copia del .vbox
 		runPlan(w, plan, vm.Name, c.DryRun)

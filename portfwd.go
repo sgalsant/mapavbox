@@ -114,6 +114,12 @@ func hostPortFree(port int) error {
 // portProblem explica por qué no conviene usar el puerto del PC; "" si está libre.
 // exceptUUID/exceptRule: la propia regla (para no avisar de sí misma).
 func portProblem(port int, uses map[int][]fwdUse, exceptUUID, exceptRule string) string {
+	return portProblemOpt(port, uses, exceptUUID, exceptRule, true)
+}
+
+// portProblemOpt: con checkFree=false no se prueba si el puerto está libre en el PC
+// (al editar una regla sin cambiar su puerto, VirtualBox ya escucha en él).
+func portProblemOpt(port int, uses map[int][]fwdUse, exceptUUID, exceptRule string, checkFree bool) string {
 	for _, u := range uses[port] {
 		if u.UUID != "" && u.UUID == exceptUUID && u.Rule == exceptRule {
 			continue
@@ -131,16 +137,164 @@ func portProblem(port int, uses map[int][]fwdUse, exceptUUID, exceptRule string)
 			return fmt.Sprintf("el puerto %d ya lo usa la regla «%s» de la máquina «%s» (%s): si las dos están encendidas a la vez, solo una lo conseguirá", port, u.Rule, u.VMName, est)
 		}
 	}
+	if !checkFree {
+		return ""
+	}
 	if err := hostPortFree(port); err != nil {
-		return fmt.Sprintf("el puerto %d del PC está ocupado por otro programa o reservado por Windows (Hyper-V, WSL o Docker reservan rangos de puertos)", port)
+		return fmt.Sprintf("el puerto %d del PC %s", port, busyWhy(port, uses))
 	}
 	return ""
+}
+
+// ---------- ¿Quién tiene el puerto? ----------
+
+var (
+	resMu    sync.Mutex
+	resCache [][2]int
+	resAt    time.Time
+)
+
+func reservedRanges() [][2]int {
+	resMu.Lock()
+	defer resMu.Unlock()
+	if resAt.IsZero() || time.Since(resAt) > 30*time.Second {
+		resCache, resAt = reservedTCPRanges(), time.Now()
+	}
+	return resCache
+}
+
+// portHolder dice qué tiene ocupado un puerto del PC: programas que escuchan en él
+// (nombre y PID) o un rango que Windows reserva. vbox = lo tiene VirtualBox (una máquina).
+type portHolder struct {
+	Procs    []string `json:"procs,omitempty"` // «chrome.exe (PID 1234)»
+	VBox     bool     `json:"vbox,omitempty"`
+	Reserved string   `json:"reserved,omitempty"` // «50000-50059»
+}
+
+func isVBoxProc(n string) bool {
+	n = strings.ToLower(n)
+	return strings.HasPrefix(n, "virtualboxvm") || strings.HasPrefix(n, "vboxheadless") || strings.HasPrefix(n, "vboxsvc") || strings.HasPrefix(n, "virtualbox")
+}
+
+func holderOf(port int) portHolder {
+	var h portHolder
+	for _, pid := range tcpListeners(port) {
+		n := processName(pid)
+		switch {
+		case n == "":
+			h.Procs = append(h.Procs, fmt.Sprintf("un proceso del sistema o de otro usuario (PID %d)", pid))
+		case isVBoxProc(n):
+			h.VBox = true
+			h.Procs = append(h.Procs, fmt.Sprintf("%s (PID %d)", n, pid))
+		default:
+			h.Procs = append(h.Procs, fmt.Sprintf("%s (PID %d)", n, pid))
+		}
+	}
+	for _, r := range reservedRanges() {
+		if port >= r[0] && port <= r[1] {
+			h.Reserved = fmt.Sprintf("%d-%d", r[0], r[1])
+			break
+		}
+	}
+	return h
+}
+
+// busyWhy completa «el puerto N del PC …» explicando quién lo tiene.
+func busyWhy(port int, uses map[int][]fwdUse) string {
+	h := holderOf(port)
+	switch {
+	case h.VBox:
+		for _, u := range uses[port] {
+			if u.Running && u.VMName != "" {
+				return fmt.Sprintf("lo tiene la máquina encendida «%s» (regla «%s»)", u.VMName, u.Rule)
+			}
+		}
+		return "lo tiene VirtualBox (una máquina encendida lo está reenviando)"
+	case len(h.Procs) > 0:
+		return "lo está usando el programa " + strings.Join(h.Procs, " y ")
+	case h.Reserved != "":
+		return fmt.Sprintf("está reservado por Windows (rango %s; lo suelen reservar Hyper-V, WSL o Docker)", h.Reserved)
+	}
+	return "está ocupado por otro programa o reservado por Windows (Hyper-V, WSL o Docker reservan rangos de puertos)"
+}
+
+// fwdConflict es el estado de una regla de reenvío: con qué choca su puerto del PC.
+type fwdConflict struct {
+	Index  int    `json:"index"`
+	Level  string `json:"level"` // error (no funcionará) | warn (puede fallar) | info
+	Text   string `json:"text"`
+	Holder string `json:"holder,omitempty"` // máquina o programa
+}
+
+// forwardConflicts revisa las reglas TCP de una máquina.
+//   - Encendida: si el puerto lo tiene otro programa, la regla no funciona (VirtualBox no pudo ocuparlo).
+//   - Apagada: si lo tiene otra máquina encendida o un programa, fallará al arrancar.
+//   - Otras máquinas apagadas con el mismo puerto: aviso (solo una podrá estar encendida).
+func forwardConflicts(vm VM) []fwdConflict {
+	uses := allForwardUses()
+	live := isLive(vm.State)
+	var res []fwdConflict
+	for i, f := range vm.Forwards {
+		if f.Proto != "tcp" {
+			continue
+		}
+		var others, runOthers []fwdUse
+		for _, u := range uses[f.HostPort] {
+			if u.UUID == vm.UUID && strings.EqualFold(u.Rule, f.Name) {
+				continue
+			}
+			others = append(others, u)
+			if u.Running || u.Network != "" {
+				runOthers = append(runOthers, u)
+			}
+		}
+		who := func(u fwdUse) string {
+			if u.Network != "" {
+				return fmt.Sprintf("la regla «%s» de la Red NAT «%s»", u.Rule, u.Network)
+			}
+			if u.UUID == vm.UUID {
+				return fmt.Sprintf("otra regla de esta máquina («%s»)", u.Rule)
+			}
+			return fmt.Sprintf("la máquina encendida «%s» (regla «%s»)", u.VMName, u.Rule)
+		}
+		busy := hostPortFree(f.HostPort) != nil
+		var h portHolder
+		if busy {
+			h = holderOf(f.HostPort)
+		}
+		prog := strings.Join(h.Procs, " y ")
+		switch {
+		case live && busy && len(h.Procs) > 0 && !h.VBox:
+			res = append(res, fwdConflict{i, "error", fmt.Sprintf("No funciona: el puerto %d del PC lo tiene el programa %s, no VirtualBox", f.HostPort, prog), prog})
+		case live && len(runOthers) > 0:
+			res = append(res, fwdConflict{i, "warn", fmt.Sprintf("El puerto %d también lo usa %s: solo una de las dos lo consigue", f.HostPort, who(runOthers[0])), runOthers[0].VMName})
+		case !live && len(runOthers) > 0:
+			res = append(res, fwdConflict{i, "error", fmt.Sprintf("Al arrancar no funcionará: el puerto %d lo tiene %s", f.HostPort, who(runOthers[0])), runOthers[0].VMName})
+		case !live && busy && len(h.Procs) > 0 && !h.VBox:
+			res = append(res, fwdConflict{i, "error", fmt.Sprintf("Al arrancar no funcionará: el puerto %d del PC lo está usando el programa %s", f.HostPort, prog), prog})
+		case busy && h.Reserved != "" && !h.VBox:
+			res = append(res, fwdConflict{i, "error", fmt.Sprintf("Windows tiene reservado el puerto %d (rango %s, de Hyper-V, WSL o Docker): elige otro puerto del PC", f.HostPort, h.Reserved), "Windows"})
+		case !live && busy && !h.VBox:
+			res = append(res, fwdConflict{i, "error", fmt.Sprintf("Al arrancar no funcionará: el puerto %d del PC está ocupado", f.HostPort), ""})
+		case len(others) > 0:
+			names := []string{}
+			for _, u := range others {
+				if u.VMName != "" && u.UUID != vm.UUID {
+					names = append(names, "«"+u.VMName+"»")
+				}
+			}
+			if len(names) > 0 {
+				res = append(res, fwdConflict{i, "info", fmt.Sprintf("El puerto %d también lo tiene %s (apagada): no las enciendas a la vez", f.HostPort, strings.Join(names, ", ")), ""})
+			}
+		}
+	}
+	return res
 }
 
 func handleForward(w http.ResponseWriter, r *http.Request) {
 	var c struct {
 		UUID     string `json:"uuid"`
-		Action   string `json:"action"` // suggest | check | startcheck
+		Action   string `json:"action"` // suggest | check | startcheck | conflicts
 		Name     string `json:"name"`   // regla que se está editando (no avisa de sí misma)
 		HostPort int    `json:"hostPort"`
 	}
@@ -172,6 +326,9 @@ func handleForward(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true, "problem": portProblem(c.HostPort, allForwardUses(), vm.UUID, c.Name)})
+
+	case "conflicts": // estado de cada regla TCP (lo muestra el panel)
+		writeJSON(w, 200, map[string]any{"ok": true, "conflicts": forwardConflicts(vm)})
 
 	case "startcheck":
 		// Antes de arrancar: ¿alguna de sus reglas choca con otra máquina encendida o con un programa?
@@ -211,7 +368,7 @@ func startConflict(f PortFwd, uuid string, uses map[int][]fwdUse) string {
 		}
 	}
 	if hostPortFree(f.HostPort) != nil {
-		return fmt.Sprintf("«%s» (puerto %d): lo usa otro programa del PC o Windows lo tiene reservado", f.Name, f.HostPort)
+		return fmt.Sprintf("«%s» (puerto %d): %s", f.Name, f.HostPort, busyWhy(f.HostPort, uses))
 	}
 	return ""
 }
