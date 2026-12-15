@@ -1,0 +1,60 @@
+# Publica una release cuando se sube una etiqueta vN.N (por ejemplo: git tag v4.9 && git push origin v4.9).
+# Compila MapaVBox.exe para Windows, comprueba que la versión del código coincide con la etiqueta
+# y usa como notas la sección «Novedades N.N» de LEEME.txt.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Comprobar la versión
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          code=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          if [ "$tag" != "$code" ]; then
+            echo "::error::La etiqueta es v$tag pero main.go dice la versión $code"
+            exit 1
+          fi
+
+      - name: Probar
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+          go test ./...
+
+      - name: Compilar MapaVBox.exe
+        run: GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o MapaVBox.exe .
+
+      - name: Notas de la versión
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          {
+            echo "Descarga **MapaVBox.exe** y ábrelo. No necesita instalación ni permisos de administrador."
+            echo
+            echo "## Novedades de la $v"
+            echo
+            awk -v h="Novedades $v" '$0==h{on=1;next} on && /^Novedades [0-9]/{exit} on' LEEME.txt
+            echo
+            echo "Todos los cambios están en \`LEEME.txt\`."
+          } > notas.md
+          cat notas.md
+
+      - name: Publicar la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f release-notes/${GITHUB_REF_NAME}.md ]; then cp release-notes/${GITHUB_REF_NAME}.md notas.md; fi
+          gh release create "$GITHUB_REF_NAME" MapaVBox.exe --title "MapaVBox ${GITHUB_REF_NAME#v}" --notes-file notas.md --latest
