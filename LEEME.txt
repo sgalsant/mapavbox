@@ -1,4 +1,4 @@
-MapaVBox 4.9.1 — Mapa de red de VirtualBox
+MapaVBox 4.9.2 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,11 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.9.2
+- Archivos: el doble clic sobre una carpeta (o sobre «..») vuelve a entrar en
+  ella. El primer clic redibujaba la lista y el navegador no llegaba a ver el
+  doble clic.
 
 Novedades 4.9.1
 - Los paneles izquierdo (máquinas) y derecho (detalles) se pueden ensanchar

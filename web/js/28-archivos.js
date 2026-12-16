@@ -42,7 +42,6 @@ async function openFiles(left, right){
   FM.md = md;
   FM.panes = [fmPane(left || {kind:"pc"}), fmPane(right)];
   md.el.addEventListener("click", fmClick);
-  md.el.addEventListener("dblclick", fmDbl);
   md.el.addEventListener("change", fmChange);
   md.el.addEventListener("keydown", fmKey2);
   md.el.addEventListener("dragstart", fmDragStart);
@@ -149,6 +148,11 @@ function fmClick(e){
   const row = t.closest(".fmrow[data-name]");
   if (row){
     const i = +row.dataset.row, p = FM.panes[i], name = row.dataset.name;
+    // Doble clic hecho a mano: el primer clic vuelve a dibujar la lista y el navegador
+    // ya no ve los dos clics sobre el mismo elemento, así que «dblclick» no llega.
+    const now = Date.now(), lc = FM.lastClick;
+    FM.lastClick = {i, name, t:now};
+    if (!e.shiftKey && !e.ctrlKey && !e.metaKey && lc && lc.i===i && lc.name===name && now-lc.t < 500){ FM.lastClick = null; fmOpenEntry(i, name); return; }
     if (name==="..") return;
     const vis = fmVisible(p), idx = vis.findIndex(x=>x.name===name);
     if (e.shiftKey && p.last>=0){ const [a,z] = [Math.min(p.last,idx), Math.max(p.last,idx)]; if (!e.ctrlKey) p.sel.clear(); vis.slice(a,z+1).forEach(x=>p.sel.add(x.name)); }
@@ -159,11 +163,11 @@ function fmClick(e){
   }
   if (t.closest(".fmlist") && !t.closest(".fmrow,.fmmsg,form")){ const i = fmPaneOf(t); FM.panes[i].sel.clear(); renderPane(i); }
 }
-function fmDbl(e){
-  const row = e.target.closest(".fmrow[data-name]"); if (!row) return;
-  const i = +row.dataset.row, p = FM.panes[i], name = row.dataset.name;
+function fmOpenEntry(i, name){
+  const p = FM.panes[i];
   if (name==="..") return fmUp(i);
-  const en = fmEntry(i, name); if (en && en.dir) fmLoad(i, fmJoin(p, name));
+  const en = fmEntry(i, name);
+  if (en && en.dir) fmLoad(i, fmJoin(p, name));
 }
 function fmUp(i){ const p = FM.panes[i]; if (p.parent) fmLoad(i, p.parent); }
 function fmChange(e){
