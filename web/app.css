@@ -560,3 +560,6 @@ main{position:relative}
 body.hideL .split.l,body.hideR .split.r{display:none}
 body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important}
 body.resizing main{transition:none}
+/* diálogo «Editar el enlace» */
+.netdot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.nefacts{padding:2px 0 10px;grid-template-columns:96px 1fr}

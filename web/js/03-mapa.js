@@ -131,7 +131,7 @@ function svgContent(exp){
     const path = e.par ? `M${s.x},${s.y} Q${cx},${cy} ${t.x},${t.y}` : `M${s.x},${s.y} L${t.x},${t.y}`;
     const hl = selN && related.has("e:"+e.id);
     const dash = e.nic.cable ? "" : ' stroke-dasharray="7 6"';
-    E += `<g data-edge="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
+    E += `<g data-edge="${e.id}"${dim("e:"+e.id)}${isFresh(e.id)?' class="fresh"':""}><title>Adaptador ${e.nic.slot} de «${esc(e.vm.name)}» · doble clic para cambiar su configuración</title><path d="${path}" stroke="transparent" stroke-width="14" fill="none"/>`+
          (selEdge===e.id ? `<path d="${path}" stroke="${col}" stroke-opacity=".22" stroke-width="12" fill="none" stroke-linecap="round"/>` : "")+
          `<path d="${path}" stroke="${col}" stroke-width="${hl?3.6:2.6}" fill="none" stroke-linecap="round"${dash}/></g>`;
     // etiqueta cerca de la VM
@@ -148,7 +148,7 @@ function svgContent(exp){
     for (const tt of [0.28,0.4,0.2,0.5,0.34,0.6,0.15,0.7]){ const q=at(tt); if (!hits(q.x,q.y)){ best=q; break; } }
     const lx=best.x, ly=best.y; placed.push({x:lx,y:ly,w});
     const cls = [isFresh(e.id)?"fresh":"", grab?"grab":""].join(" ").trim();
-    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}${cls?` class="${cls}"`:""}><title>Arrastra a otra red (o a «Nueva red») para cambiar a qué se conecta el adaptador ${e.nic.slot} · Esc cancela</title>`+
+    L += `<g data-edge="${e.id}" data-elabel="${e.id}"${dim("e:"+e.id)}${cls?` class="${cls}"`:""}><title>${grab?`Arrastra a otra red (o a «Nueva red») para cambiar a qué se conecta el adaptador ${e.nic.slot} · Esc cancela\n`:""}Doble clic: ver y cambiar la configuración del adaptador ${e.nic.slot}</title>`+
          (grab ? `<rect x="${lx-w/2-3}" y="${ly-13}" width="${w+6}" height="26" rx="13" fill="${col}" fill-opacity=".14"/>` : "")+
          `<rect x="${lx-w/2}" y="${ly-10}" width="${w}" height="20" rx="10" fill="${selEdge===e.id||grab?col+"1F":"#fff"}" stroke="${col}" stroke-width="${selEdge===e.id||grab?2.4:1.3}"/>`+
          (grab ? `<g fill="${col}">${[0,1,2].map(r=>[0,1].map(c=>`<circle cx="${lx-w/2+8+c*4}" cy="${ly-4+r*4}" r="1.3"/>`).join("")).join("")}</g>` : "")+

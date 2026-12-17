@@ -1,4 +1,4 @@
-MapaVBox 4.9.2 — Mapa de red de VirtualBox
+MapaVBox 4.9.3 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,15 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.9.3
+- Doble clic sobre un enlace del mapa (la línea o su etiqueta): se abre una
+  ventana con la configuración de ese adaptador (a qué está conectado, MAC,
+  IP y cable) para cambiarla ahí mismo: tipo de red, red, modelo, cable o
+  MAC nueva, con la vista previa del comando VBoxManage. También permite
+  quitar la tarjeta si la máquina está apagada. Con la máquina encendida
+  solo deja cambiar la red y el cable; si tu usuario no puede modificarla,
+  lo explica. Se puede deshacer con Ctrl+Z.
 
 Novedades 4.9.2
 - Archivos: el doble clic sobre una carpeta (o sobre «..») vuelve a entrar en

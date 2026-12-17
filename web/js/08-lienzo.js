@@ -70,7 +70,17 @@ cv.addEventListener("pointerup", ev=>{
     if (sel===d.id) return;
     sel = d.id; editing=null;
   }
-  else if (d.edge){ const e=edges.find(x=>x.id===d.edge); if (e){ sel=e.a; editing = (isOff(e.vm.state)||isLive(e.vm.state)) && canWrite(e.vm) ? {uuid:e.vm.uuid, slot:e.nic.slot, isNew:false} : null; } }
+  else if (d.edge){
+    // doble clic sobre el enlace (línea o etiqueta): su configuración en una ventana
+    const now = Date.now(), k = "edge:"+d.edge;
+    if (lastClick.id===k && now-lastClick.t < 450){
+      lastClick = {id:null, t:0};
+      const e = edges.find(x=>x.id===d.edge);
+      if (e && e.nic){ sel = e.a; editing = null; renderGraph(); renderInspector(); openNicEditDialog(e.vm.uuid, e.nic.slot); }
+      return;
+    }
+    lastClick = {id:k, t:now};
+    const e=edges.find(x=>x.id===d.edge); if (e){ sel=e.a; editing = (isOff(e.vm.state)||isLive(e.vm.state)) && canWrite(e.vm) ? {uuid:e.vm.uuid, slot:e.nic.slot, isNew:false} : null; } }
   else { sel=null; editing=null; }
   renderGraph(); renderInspector();
 });

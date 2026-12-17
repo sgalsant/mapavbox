@@ -206,3 +206,58 @@ function openNicDialog({vms, at, fixed, typeFirst}){
     md.close(); await loadDetails();
   };
 }
+
+/* ---------- Diálogo «Editar el enlace» ----------
+   Doble clic sobre un enlace del mapa (la línea o su etiqueta) o el lápiz de la tarjeta:
+   la configuración de ese adaptador en una ventana, con la vista previa del comando. */
+function openNicEditDialog(uuid, slot){
+  const vm = data.vms.find(v=>v.uuid===uuid), cur = vm && (vm.nics||[]).find(n=>n.slot===slot);
+  if (!vm || !cur) return;
+  const live = isLive(vm.state), off = isOff(vm.state);
+  const can = canWrite(vm) && (live || off);
+  const ty = T[cur.type] || {label:cur.type, color:"#64748B"};
+  const now = cur.type==="null" ? "sin conectar" : ty.label + (cur.type==="nat" ? "" : ` «${cur.network||""}»`);
+  const why = !canWrite(vm) ? "Tu usuario solo puede ver esta máquina, no cambiarla."
+            : !(live||off) ? `La máquina está ${stLabel(vm.state).toLowerCase()}: espera a que termine para cambiar el adaptador.` : "";
+  const facts = [["Conectado a", now], ["MAC", fmtMAC(cur.mac)], cur.guestIP ? ["IP", cur.guestIP] : null, ["Cable", cur.cable ? "conectado" : "desconectado"]].filter(Boolean);
+  const md = openModal("nicEditDlg", `<form class="body" id="neForm" autocomplete="off">
+      <h3 style="margin:0 0 4px;display:flex;gap:8px;align-items:center"><span class="netdot" style="background:${ty.color}"></span>Adaptador ${slot} de «${esc(vm.name)}»</h3>
+      <dl class="kv nefacts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      ${why ? `<div class="note amber">${esc(why)}</div>` : `
+      ${live ? `<div class="note">${I("info")} Está encendida: puedes cambiar a qué red va y el cable al momento. Para cambiar el modelo o la MAC, apágala.</div>` : ""}
+      <div class="ed nicdlg" data-f="fields"></div>
+      <div class="hint" style="margin:12px 0 4px">Se ejecutará:</div><div class="cmd" id="nePrev">…</div>
+      <div class="hint">Antes se guardará una copia de seguridad de la máquina. Se puede deshacer con Ctrl+Z.</div>`}
+      <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap">
+        ${can && off ? `<button type="button" class="btn dan" id="neRemove" style="margin-right:auto">${I("trash")}Quitar tarjeta</button>` : ""}
+        <button type="button" class="btn" id="neNo">${why?"Cerrar":"Cancelar"}</button>
+        ${why ? "" : `<button type="submit" class="btn pri" id="neYes" disabled>${I("check")}Aplicar</button>`}
+      </div>
+    </form>`, 'style="max-width:520px" role="dialog" aria-label="Editar adaptador"');
+  if (!md) return;
+  md.el.querySelector("#neNo").onclick = ()=>md.close();
+  if (why) return;
+  const box = md.el.querySelector('[data-f="fields"]'), st = nicState(cur);
+  const change = dry => ({uuid, slot, ...nicFormValue(box, st), dryRun:!!dry});
+  const prev = debounce(async ()=>{
+    if (!md.el.isConnected) return;
+    const ok = await previewChanges($("#nePrev"), [change(true)]);
+    const y = $("#neYes"); if (y) y.disabled = !ok;
+  }, 180);
+  mountNicForm(box, st, {isNew:false, live, cur, onChange:prev});
+  prev();
+  const first = box.querySelector("select,input"); if (first) first.focus();
+  $("#neForm").onsubmit = async e=>{
+    e.preventDefault();
+    if (st.network==="__new"){ toast("Crea primero la Red NAT o elige una existente", true); return; }
+    const y = $("#neYes"); y.disabled = true;
+    const ok = await applyNic(change(false));
+    if (ok){ md.close(); editing = null; await loadDetails(); }
+    else y.disabled = false;
+  };
+  const rm = $("#neRemove");
+  if (rm) rm.onclick = async ()=>{
+    if (!await askConfirm(`La máquina «${vm.name}» perderá el adaptador ${slot}. Antes se guardará una copia de seguridad.`, {title:`¿Quitar el adaptador ${slot}?`, ok:"Quitar tarjeta", danger:true})) return;
+    if (await applyNic({uuid, slot, type:"none", network:"", nicType:"", cable:false, newMac:false})){ md.close(); editing = null; await loadDetails(); }
+  };
+}
