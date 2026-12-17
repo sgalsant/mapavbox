@@ -36,25 +36,29 @@ jobs:
           fi
           echo "TAG=v$code" >> "$GITHUB_ENV"
           if gh release view "v$code" >/dev/null 2>&1; then
-            echo "::error::Ya existe la release v$code: sube la versión en main.go antes de publicar"
-            exit 1
+            # no es un error: se ha lanzado otra vez sin cambiar la versión
+            echo "::notice::La release v$code ya estaba publicada: no hay nada que hacer. Para publicar otra, sube la versión en main.go."
+            echo "SKIP=1" >> "$GITHUB_ENV"
           fi
         env:
           GH_TOKEN: ${{ github.token }}
 
       - name: Probar
+        if: env.SKIP != '1'
         run: |
           go vet ./...
           GOOS=windows go vet ./...
           go test ./...
 
       - name: Compilar MapaVBox.exe
+        if: env.SKIP != '1'
         run: |
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o MapaVBox.exe .
           # huella que MapaVBox comprueba al actualizarse
           sha256sum MapaVBox.exe | cut -d' ' -f1 > MapaVBox.exe.sha256
 
       - name: Notas de la versión
+        if: env.SKIP != '1'
         run: |
           v="${TAG#v}"
           {
@@ -69,6 +73,7 @@ jobs:
           cat notas.md
 
       - name: Publicar la release
+        if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
