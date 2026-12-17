@@ -27,6 +27,10 @@ Novedades 4.9.2
 - Archivos: el doble clic sobre una carpeta (o sobre «..») vuelve a entrar en
   ella. El primer clic redibujaba la lista y el navegador no llegaba a ver el
   doble clic.
+- Archivos: el botón «Cancelar» de una copia en marcha responde siempre (la
+  lista se redibujaba cada segundo y una pulsación lenta se perdía).
+- Archivos: el comando equivalente de Windows es el correcto para archivos y
+  carpetas (copy/xcopy, del/rmdir). Código de copias más simple.
 
 Novedades 4.9.1
 - Los paneles izquierdo (máquinas) y derecho (detalles) se pueden ensanchar

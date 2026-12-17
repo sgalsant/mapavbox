@@ -1,0 +1,26 @@
+import asyncio, os, shutil, subprocess
+from playwright.async_api import async_playwright
+async def main():
+    shutil.rmtree("/tmp/fakehome", ignore_errors=True); os.makedirs("/tmp/fakehome")
+    shutil.rmtree("/tmp/pcfiles", ignore_errors=True); os.makedirs("/tmp/pcfiles"); open("/tmp/pcfiles/grande.iso","w").write("x"*3000)
+    for d in ("/tmp/fakehome","/tmp/pcfiles"): subprocess.run(["chown","-R","nobody",d])
+    open("/tmp/fakessh2/slow","w").write("1")
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
+        pg = await b.new_page(viewport={"width":1440,"height":900})
+        errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("http://127.0.0.1:47815/"); await pg.wait_for_timeout(2600)
+        await pg.click("#bFiles"); await pg.wait_for_timeout(1200)
+        await pg.fill("#fmp1 input[name=user]", "alumno"); await pg.fill("#fmp1 input[name=pass]", "alumno123"); await pg.click("#fmp1 form.fmlogin button[type=submit]"); await pg.wait_for_timeout(1200)
+        await pg.fill("#fmp0 [data-path]", "/tmp/pcfiles"); await pg.press("#fmp0 [data-path]", "Enter"); await pg.wait_for_timeout(700)
+        await pg.click('#fmp0 .fmrow[data-name="grande.iso"]'); await pg.click("#fmToR"); await pg.wait_for_timeout(1500)
+        print("en marcha:", await pg.inner_text("#fmJobs .fmjob .tx span"))
+        # pulsación lenta (bajar, esperar más de un refresco, soltar)
+        bb = await pg.locator("[data-jobcancel]").bounding_box()
+        await pg.mouse.move(bb["x"]+bb["width"]/2, bb["y"]+bb["height"]/2); await pg.mouse.down(); await pg.wait_for_timeout(1300); await pg.mouse.up()
+        await pg.wait_for_timeout(1200)
+        print("tras cancelar:", await pg.inner_text("#fmJobs .fmjob .tx span"), "| llegó el archivo:", os.path.exists("/tmp/fakehome/grande.iso"))
+        print("errors", errs)
+        await b.close()
+    os.remove("/tmp/fakessh2/slow")
+asyncio.run(main())

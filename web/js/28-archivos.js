@@ -105,10 +105,8 @@ function renderPane(i){
       ${!isPC && p.user ? `<span class="fmuser" title="Usuario con el que se entra por SSH">${I("user")}${esc(p.user)} <a href="#" data-logout="${i}">cambiar</a></span>` : ""}
     </div>
     <div class="fmlist${FM.focus===i?" focus":""}" data-list="${i}" tabindex="0">${body}</div>`;
-  const other = FM.panes[1-i];
   $("#fmToR") && ($("#fmToR").disabled = !FM.panes[0] || !FM.panes[0].sel.size || !!(FM.panes[1]&&FM.panes[1].need));
   $("#fmToL") && ($("#fmToL").disabled = !FM.panes[1] || !FM.panes[1].sel.size || !!(FM.panes[0]&&FM.panes[0].need));
-  void other;
 }
 
 function fmLoginForm(i, cur){
@@ -255,7 +253,7 @@ async function fmCopy(a, b, intoDir){
   }
   const total = A.entries.filter(e=>A.sel.has(e.name) && !e.dir).reduce((s,e)=>s+e.size,0);
   const j = await apiSafe("/api/files", {action:"copy", from:A.side, to:B.side, paths:names.map(n=>fmJoin(A,n)), toDir:dest, total});
-  if (!j.ok){ toast(j.error, true); if (j.need==="login"){ const k = j.need && fmKey(A.side)!=="pc" ? a : b; fmLoad(k, FM.panes[k].path); } return; }
+  if (!j.ok){ toast(j.error, true); if (j.need==="login") [a,b].forEach(k=>{ if (FM.panes[k].side.kind==="vm") fmLoad(k, FM.panes[k].path); }); return; }
   logCommands({commands:[{cmd:j.cmd, ok:true, output:""}]});
   toast(j.text + "…");
 }
@@ -302,19 +300,37 @@ async function fmHostKey(i){
 }
 
 // ---------- Cola de copias ----------
+function jobView(j){
+  const pct = j.total>0 ? Math.min(100, Math.round(j.done*100/j.total)) : -1;
+  const secs = Math.max(0, (j.ended||Math.floor(Date.now()/1000)) - j.started);
+  const st = j.state==="running" ? (pct>=0 ? `${pct}% · ${fmSize(j.done)} de ${fmSize(j.total)}` : `${secs} s${j.total?" · "+fmSize(j.total):""}`) :
+             j.state==="done" ? `Terminada en ${secs} s` : j.state==="cancelled" ? "Cancelada" : (j.error||"Error");
+  return {st, width: j.state==="done" ? 100 : pct<0 ? 30 : pct, ind: pct<0 && j.state==="running"};
+}
+// Mientras hay copias en marcha la lista se refresca cada segundo: si solo cambian el progreso
+// y el tiempo, se actualizan en su sitio para no cambiar los botones bajo el ratón
+// (un botón que se vuelve a dibujar entre pulsar y soltar no recibe el clic).
 function renderJobs(){
   const el = $("#fmJobs"); if (!el) return;
   const js = FM.jobs.slice().reverse();
+  const key = js.map(j=>j.id+":"+j.state+":"+j.text).join("|");
+  if (key && el.dataset.key===key){
+    for (const j of js){
+      const row = el.querySelector(`[data-job="${j.id}"]`); if (!row) continue;
+      const v = jobView(j);
+      row.querySelector(".tx span").textContent = v.st;
+      row.querySelector(".bar i").style.width = v.width+"%";
+    }
+    return;
+  }
+  el.dataset.key = key;
   if (!js.length){ el.innerHTML = `<div class="fmmsg sm">Las copias aparecerán aquí. Se hacen en segundo plano: puedes seguir trabajando.</div>`; return; }
   el.innerHTML = js.map(j=>{
-    const pct = j.total>0 ? Math.min(100, Math.round(j.done*100/j.total)) : -1;
-    const secs = Math.max(0, (j.ended||Math.floor(Date.now()/1000)) - j.started);
-    const st = j.state==="running" ? (pct>=0 ? `${pct}% · ${fmSize(j.done)} de ${fmSize(j.total)}` : `${secs} s${j.total?" · "+fmSize(j.total):""}`) :
-               j.state==="done" ? `Terminada en ${secs} s` : j.state==="cancelled" ? "Cancelada" : esc(j.error||"Error");
-    return `<div class="fmjob ${j.state}">
+    const v = jobView(j);
+    return `<div class="fmjob ${j.state}" data-job="${j.id}">
       <span class="ic">${I(j.state==="done"?"check":j.state==="running"?"refresh":"alert")}</span>
-      <div class="tx"><b>${esc(j.text)}</b><span>${st}</span>
-        <div class="bar ${pct<0&&j.state==="running"?"ind":""}"><i style="width:${j.state==="done"?100:pct<0?30:pct}%"></i></div></div>
+      <div class="tx"><b>${esc(j.text)}</b><span>${esc(v.st)}</span>
+        <div class="bar ${v.ind?"ind":""}"><i style="width:${v.width}%"></i></div></div>
       <button class="btn sm ico" data-jobcmd="${j.id}" title="Copiar el comando equivalente:\n${esc(j.cmd)}">${I("terminal")}</button>
       ${j.state==="running"?`<button class="btn sm" data-jobcancel="${j.id}">Cancelar</button>`:`<button class="btn sm ico" data-jobdismiss="${j.id}" title="Quitar de la lista">${I("x")}</button>`}
     </div>`;

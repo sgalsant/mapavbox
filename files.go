@@ -599,6 +599,30 @@ func scpShown(r remote, args []string) string {
 
 func remoteSpec(r remote, p string) string { return r.target() + ":" + scpRemotePath(p) }
 
+// absRemote: ruta absoluta y válida dentro de la máquina.
+func absRemote(p string) bool { return validRemotePath(p) == nil && strings.HasPrefix(p, "/") }
+
+// remoteDir: carpeta de destino en la máquina, terminada en «/».
+func remoteDir(r remote, dir string) string { return remoteSpec(r, strings.TrimSuffix(dir, "/")+"/") }
+
+// joinAll pone cada nombre dentro de una carpeta del PC.
+func joinAll(dir string, names []string) []string {
+	o := make([]string, len(names))
+	for i, n := range names {
+		o[i] = filepath.Join(dir, n)
+	}
+	return o
+}
+
+// remoteSources devuelve los orígenes de scp en una máquina y cómo se muestran en el comando.
+func remoteSources(r remote, paths []string) (args, shown []string) {
+	for _, p := range paths {
+		args = append(args, remoteSpec(r, p))
+		shown = append(shown, r.target()+":"+p)
+	}
+	return args, shown
+}
+
 // planCopy prepara una copia y devuelve el texto, el comando equivalente y la función que la hace.
 func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Context, j *fsJob) error, err error) {
 	if len(c.Paths) == 0 || len(c.Paths) > 500 {
@@ -612,7 +636,7 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 			}
 			names[i] = filepath.Base(p)
 		} else {
-			if err := validRemotePath(p); err != nil || !strings.HasPrefix(p, "/") {
+			if !absRemote(p) {
 				return "", "", 0, nil, errBadRequest
 			}
 			names[i] = path.Base(p)
@@ -629,13 +653,17 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 			return "", "", 0, nil, errBadRequest
 		}
 		total = treeSize(c.Paths)
-		shown = "copy " + strings.Join(mapQ(c.Paths), " ") + " " + q(c.ToDir)
-		return "Copiar " + what + " en este PC", shown, total, func(ctx context.Context, j *fsJob) error {
-			dst := make([]string, len(names))
-			for i, n := range names {
-				dst[i] = filepath.Join(c.ToDir, n)
+		var cmds []string // equivalente en Windows: copy para archivos, xcopy para carpetas
+		for i, p := range c.Paths {
+			if fi, e := os.Stat(p); e == nil && fi.IsDir() {
+				cmds = append(cmds, "xcopy /e /i /y "+q(p)+" "+q(filepath.Join(c.ToDir, names[i])))
+			} else {
+				cmds = append(cmds, "copy /y "+q(p)+" "+q(c.ToDir))
 			}
-			go watchSize(ctx, j, dst)
+		}
+		shown = strings.Join(cmds, " & ")
+		return "Copiar " + what + " en este PC", shown, total, func(ctx context.Context, j *fsJob) error {
+			go watchSize(ctx, j, joinAll(c.ToDir, names))
 			return pcCopy(ctx, c.Paths, c.ToDir)
 		}, nil
 
@@ -644,10 +672,10 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 		if err != nil {
 			return "", "", 0, nil, err
 		}
-		if err := validRemotePath(c.ToDir); err != nil || !strings.HasPrefix(c.ToDir, "/") {
+		if !absRemote(c.ToDir) {
 			return "", "", 0, nil, errBadRequest
 		}
-		args := append(append([]string{}, c.Paths...), remoteSpec(r, strings.TrimSuffix(c.ToDir, "/")+"/"))
+		args := append(append([]string{}, c.Paths...), remoteDir(r, c.ToDir))
 		total = treeSize(c.Paths)
 		return fmt.Sprintf("Subir %s a «%s»", what, r.name), scpShown(r, append(append([]string{}, c.Paths...), r.target()+":"+c.ToDir)), total,
 			func(ctx context.Context, j *fsJob) error { return runSCP(ctx, r, args) }, nil
@@ -660,20 +688,12 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 		if !filepath.IsAbs(c.ToDir) {
 			return "", "", 0, nil, errBadRequest
 		}
-		var args, shownArgs []string
-		for _, p := range c.Paths {
-			args = append(args, remoteSpec(r, p))
-			shownArgs = append(shownArgs, r.target()+":"+p)
-		}
+		args, shownArgs := remoteSources(r, c.Paths)
 		args = append(args, c.ToDir)
 		shownArgs = append(shownArgs, c.ToDir)
 		return fmt.Sprintf("Bajar %s de «%s»", what, r.name), scpShown(r, shownArgs), total,
 			func(ctx context.Context, j *fsJob) error {
-				dst := make([]string, len(names))
-				for i, n := range names {
-					dst[i] = filepath.Join(c.ToDir, n)
-				}
-				go watchSize(ctx, j, dst)
+				go watchSize(ctx, j, joinAll(c.ToDir, names))
 				return runSCP(ctx, r, args)
 			}, nil
 
@@ -686,7 +706,7 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 		if err != nil {
 			return "", "", 0, nil, err
 		}
-		if err := validRemotePath(c.ToDir); err != nil || !strings.HasPrefix(c.ToDir, "/") {
+		if !absRemote(c.ToDir) {
 			return "", "", 0, nil, errBadRequest
 		}
 		if a.id == b.id { // misma máquina: cp
@@ -699,23 +719,17 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 			return fmt.Sprintf("Copiar %s dentro de «%s»", what, a.name), fmt.Sprintf("ssh -p %d %s %s", a.port, a.target(), q(script)), total,
 				func(ctx context.Context, j *fsJob) error { _, err := runSSH(ctx, a, script); return err }, nil
 		}
-		var down, shownDown []string
-		for _, p := range c.Paths {
-			down = append(down, remoteSpec(a, p))
-			shownDown = append(shownDown, a.target()+":"+p)
-		}
+		down, shownDown := remoteSources(a, c.Paths)
 		shown = scpShown(a, append(shownDown, `%TEMP%\MapaVBox`)) + "\n" + scpShown(b, []string{`%TEMP%\MapaVBox\*`, b.target() + ":" + c.ToDir})
-		return fmt.Sprintf("Copiar %s de «%s» a «%s» (pasando por el PC)", what, a.name, b.name), shown, total,
+		text := fmt.Sprintf("Copiar %s de «%s» a «%s» (pasando por el PC)", what, a.name, b.name)
+		return text, shown, total,
 			func(ctx context.Context, j *fsJob) error {
 				tmp, err := os.MkdirTemp("", "MapaVBox-copia-")
 				if err != nil {
 					return err
 				}
 				defer os.RemoveAll(tmp)
-				dst := make([]string, len(names))
-				for i, n := range names {
-					dst[i] = filepath.Join(tmp, n)
-				}
+				dst := joinAll(tmp, names)
 				wctx, stop := context.WithCancel(ctx)
 				go watchSize(wctx, j, dst)
 				err = runSCP(ctx, a, append(down, tmp))
@@ -723,10 +737,9 @@ func planCopy(c fsReq) (text, shown string, total int64, run func(ctx context.Co
 				if err != nil {
 					return err
 				}
-				orig := j.Text
 				setJob(j, func(j *fsJob) { j.Text = fmt.Sprintf("Subiendo %s a «%s»", what, b.name); j.Done = j.Total })
-				err = runSCP(ctx, b, append(dst, remoteSpec(b, strings.TrimSuffix(c.ToDir, "/")+"/")))
-				setJob(j, func(j *fsJob) { j.Text = orig })
+				err = runSCP(ctx, b, append(dst, remoteDir(b, c.ToDir)))
+				setJob(j, func(j *fsJob) { j.Text = text })
 				return err
 			}, nil
 	}
@@ -934,7 +947,15 @@ func fsChange(ctx context.Context, w http.ResponseWriter, c fsReq) {
 					break
 				}
 			}
-			shown = "rmdir /s /q " + strings.Join(mapQ(c.Paths), " ")
+			var cmds []string // el comando de Windows equivalente: rmdir para carpetas, del para archivos
+			for _, p := range c.Paths {
+				if fi, e := os.Stat(p); e == nil && fi.IsDir() {
+					cmds = append(cmds, "rmdir /s /q "+q(p))
+				} else {
+					cmds = append(cmds, "del "+q(p))
+				}
+			}
+			shown = strings.Join(cmds, " & ")
 			if err == nil && !c.DryRun {
 				for _, p := range c.Paths {
 					if err = os.RemoveAll(p); err != nil {
@@ -958,13 +979,13 @@ func fsChange(ctx context.Context, w http.ResponseWriter, c fsReq) {
 	var script string
 	switch c.Action {
 	case "mkdir":
-		if err := validName(c.New); err != nil || validRemotePath(c.Path) != nil || !strings.HasPrefix(c.Path, "/") {
-			fsErr(w, errors.Join(err, errors.New("nombre o carpeta no válidos")), "")
+		if err := validName(c.New); err != nil || !absRemote(c.Path) {
+			fsErr(w, errors.New("nombre no válido (sin /) o carpeta no válida"), "")
 			return
 		}
 		script = "mkdir -- " + sq(strings.TrimSuffix(c.Path, "/")+"/"+strings.TrimSpace(c.New))
 	case "rename":
-		if err := validName(c.New); err != nil || validRemotePath(c.Path) != nil || !strings.HasPrefix(c.Path, "/") || c.Path == "/" {
+		if err := validName(c.New); err != nil || !absRemote(c.Path) || c.Path == "/" {
 			fsErr(w, errors.New("nombre no válido (sin /)"), "")
 			return
 		}
@@ -976,7 +997,7 @@ func fsChange(ctx context.Context, w http.ResponseWriter, c fsReq) {
 			return
 		}
 		for _, p := range c.Paths {
-			if validRemotePath(p) != nil || !strings.HasPrefix(p, "/") || path.Clean(p) == "/" {
+			if !absRemote(p) || path.Clean(p) == "/" {
 				fsErr(w, errors.New("no se puede borrar eso"), "")
 				return
 			}

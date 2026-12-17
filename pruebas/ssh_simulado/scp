@@ -13,6 +13,8 @@ want=open("/tmp/fakessh2/pass").read().strip() if os.path.exists("/tmp/fakessh2/
 if want:
     got=subprocess.run([os.environ.get("SSH_ASKPASS","false"), "pw"], capture_output=True, text=True).stdout.strip() if os.environ.get("SSH_ASKPASS") else ""
     if got!=want: print("Permission denied (password).", file=sys.stderr); sys.exit(1)
+import time
+if os.path.exists("/tmp/fakessh2/slow"): time.sleep(4)
 open("/tmp/fakessh2/scp.log","a").write(repr(sys.argv[1:])+"\n")
 strip=lambda s: re.sub(r"^[^/@:]+@[^:]+:", "", s)
 files=[strip(f) for f in files]
