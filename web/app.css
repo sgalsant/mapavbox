@@ -563,3 +563,18 @@ body.resizing main{transition:none}
 /* diálogo «Editar el enlace» */
 .netdot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
 .nefacts{padding:2px 0 10px;grid-template-columns:96px 1fr}
+/* grupos de VirtualBox en la lista */
+.vgrp{display:grid;grid-template-columns:18px 16px minmax(0,1fr) auto;gap:6px;align-items:center;padding:5px 8px 5px calc(6px + var(--d)*12px);margin-top:4px;font-size:12px;font-weight:700;color:var(--ink2);text-transform:none}
+.vgtog{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border:0;background:none;padding:0;cursor:pointer;color:var(--mute)}
+.vgtog .i{width:13px;height:13px;transition:transform .15s}
+.vgtog[aria-expanded="false"] .i{transform:rotate(-90deg)}
+.vgnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vgn{font-weight:600;color:var(--mute);font-size:11px;background:#EEF2F6;border-radius:999px;padding:0 7px}
+.vgbody{padding-left:calc(var(--d)*12px + 10px)}
+.leggrp{display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:2px}
+.grpchip{display:inline-flex;gap:4px;align-items:center;color:var(--ink2);border-color:var(--line2)} .grpchip .i{width:12px;height:12px}
+.vgrp{grid-template-columns:18px 16px minmax(0,1fr) auto auto}
+.vgjoin{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:6px;background:none;color:var(--mute);cursor:pointer;padding:0;opacity:0;transition:opacity .15s}
+.vgrp:hover .vgjoin:not(:disabled),.vgjoin:focus-visible{opacity:1}
+.vgjoin:hover{background:#E2E8F0;color:var(--ink)}
+.vgjoin .i{width:13px;height:13px}

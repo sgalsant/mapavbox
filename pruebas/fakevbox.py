@@ -78,6 +78,11 @@ def main(a):
         except Exception as e:
             print(f"VBoxManage: error: Could not load the settings file {a[1]}: {e}", file=sys.stderr); sys.exit(1)
         v = find(s, d["uuid"], True); v.update(d); v["registered"] = True; v["inaccessible"] = False; v["state"] = "poweroff"; save(s); return
+    if a[0] == "list" and a[-1] == "vms" and ("--long" in a or "-l" in a):
+        for v in s["vms"]:
+            if not v.get("registered", True): continue
+            print(f'Name:                        {v["name"]}\nEncryption:                  disabled\nGroups:                      {v.get("groups","/")}\nGuest OS:                    Linux\nUUID:                        {v["uuid"]}\nConfig file:                 /tmp/vms/{v["uuid"][:8]}/vm.vbox\nMemory size:                 1024MB\n')
+        return
     if a[:2] == ["list", "runningvms"]:
         for v in s["vms"]:
             if v["state"] == "running": print(f'"{v["name"]}" {{{v["uuid"]}}}')
@@ -160,7 +165,7 @@ def main(a):
         v = find(s, a[1])
         d = v.get("description", "").replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
         print(f'description="{d}"')
-        print(f'name="{v["name"]}"\ngroups="/"\nostype="{v["ostype"]}"\nUUID="{v["uuid"]}"\nchipset="piix3"\nmemory={v.get("memory",2048)}\nvram={v.get("vram",16)}\ncpus={v.get("cpus",1)}\nVMState="{v["state"]}"\nCfgFile="/tmp/vms/{v["uuid"][:8]}/vm.vbox"\n"SATA-0-0"="/tmp/vms/{v["uuid"][:8]}/disk.vdi"\n"SATA-ImageUUID-0-0"="abc"')
+        print(f'name="{v["name"]}"\ngroups="{v.get("groups","/")}"\nostype="{v["ostype"]}"\nUUID="{v["uuid"]}"\nchipset="piix3"\nmemory={v.get("memory",2048)}\nvram={v.get("vram",16)}\ncpus={v.get("cpus",1)}\nVMState="{v["state"]}"\nCfgFile="/tmp/vms/{v["uuid"][:8]}/vm.vbox"\n"SATA-0-0"="/tmp/vms/{v["uuid"][:8]}/disk.vdi"\n"SATA-ImageUUID-0-0"="abc"')
         snaps = v.get("snaps", [])
         def walk(parent, key):
             kids = [x for x in snaps if x["parent"] == parent]
@@ -220,6 +225,8 @@ def main(a):
             print("VBoxManage: error: The machine is locked for a session", file=sys.stderr); sys.exit(1)
         i = 2
         while i < len(a):
+            if a[i] == "--groups":
+                v["groups"] = a[i+1] or "/"; i += 2; continue
             mm = re.match(r"--natpf(\d)$", a[i])
             if mm:
                 n = v["nics"][mm.group(1)]

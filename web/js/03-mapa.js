@@ -234,7 +234,8 @@ function svgContent(exp){
       g += `<circle cx="${n.w-4}" cy="4" r="9" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${n.w-4}" y="8.5" text-anchor="middle" font-family="${FONT}" font-size="12" font-weight="800" fill="#fff">!</text>`; }
     Nd += g + "</g>";
   }
-  return E + Nd + L;
+  const gf = groupFrames(exp);
+  return gf.back + E + Nd + L + gf.front; // marcos detrás, nombres de grupo encima de todo
 }
 function renderGraph(){ $("#vp").innerHTML = svgContent(); applyView(); renderLegend(); }
 let legendOpen = ls.get("mv.legend", true);
@@ -274,6 +275,7 @@ function renderLegend(){
   L.innerHTML = list.map(t=>`<div><i style="border-color:${T[t].color}"></i>${T[t].label}</div>`).join("") +
     `<div><i style="border-color:#64748B;border-top-style:dashed"></i>Cable desconectado</div>`+
     (data.vms.some(v=>unattachedNics(v).length) ? `<div><b class="legstub">Adap. · libre</b>Tarjeta sin conectar (arrástrala)</div>` : "") +
+    (vmList.some(v=>(v.groups||[]).length) ? `<label class="leggrp"><input type="checkbox" id="legGroups" ${showGroups?"checked":""}> Grupos de VirtualBox</label>` : "") +
     `<button class="legx" id="legToggle" title="Ocultar la leyenda">${I("x")}</button>`;
 }
 function renderEmpty(err){
@@ -285,4 +287,28 @@ function renderEmpty(err){
   if (!selected.size && isAuto()){ el.innerHTML = `<div><b>No hay máquinas encendidas</b>Cuando arranques alguna aparecerá aquí automáticamente.</div>`; return; }
   if (!selected.size){ el.innerHTML = `<div><b>Elige qué máquinas ver</b>Márcalas en la lista de la izquierda: aparecerán aquí con sus tarjetas de red.</div>`; return; }
   el.innerHTML = "";
+}
+
+/* ---------- Grupos de VirtualBox en el mapa ----------
+   Un marco discontinuo alrededor de las máquinas del mismo grupo (el primero de cada una),
+   con el nombre arriba. Se puede ocultar desde la leyenda. */
+let showGroups = ls.get("mv.showGroups", true);
+function vmGroupOf(uuid){ const v = vmList.find(x=>x.uuid===uuid) || data.vms.find(x=>x.uuid===uuid); return v && (v.groups||[])[0]; }
+function groupFrames(exp){
+  if (!showGroups) return {back:"", front:""};
+  const by = new Map();
+  for (const n of nodes){ if (n.kind!=="vm") continue; const g = vmGroupOf(n.vm.uuid); if (!g) continue; if (!by.has(g)) by.set(g, []); by.get(g).push(n); }
+  let h = "", f = "", k = 0;
+  const pal = ["#0EA5E9","#A855F7","#F59E0B","#10B981","#EC4899","#64748B"];
+  for (const [g, ns] of [...by.entries()].sort((a,b)=>a[0].localeCompare(b[0]))){
+    let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+    for (const n of ns){ const p = pos[n.id]; if (!p) continue; x0=Math.min(x0,p.x-n.w/2); y0=Math.min(y0,p.y-n.h/2); x1=Math.max(x1,p.x+n.w/2); y1=Math.max(y1,p.y+n.h/2); }
+    if (!isFinite(x0)) continue;
+    const pad = 22, c = pal[k++ % pal.length], name = g.split("/").filter(Boolean).join(" › ");
+    const w = name.length*6.6 + 20;
+    h += `<g class="vgframe" pointer-events="none"><rect x="${x0-pad}" y="${y0-pad-12}" width="${x1-x0+pad*2}" height="${y1-y0+pad*2+12}" rx="18" fill="${c}" fill-opacity=".045" stroke="${c}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="6 5"/><title>${esc(name)}</title></g>`;
+    f += `<g class="vgname" pointer-events="none"><rect x="${x0-pad+12}" y="${y0-pad-22}" width="${w}" height="20" rx="10" fill="#fff" stroke="${c}" stroke-opacity=".7"/>`+
+         `<text x="${x0-pad+12+w/2}" y="${y0-pad-8}" text-anchor="middle" font-family="${FONT}" font-size="11" font-weight="700" fill="${c}">${esc(name)}</text></g>`;
+  }
+  return {back:h, front:f};
 }

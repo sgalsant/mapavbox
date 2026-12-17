@@ -1,4 +1,4 @@
-MapaVBox 4.9.3 — Mapa de red de VirtualBox
+MapaVBox 4.9.4 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,18 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.9.4
+- Grupos de VirtualBox:
+  · En la lista de la izquierda las máquinas salen por grupos, como en
+    VirtualBox (con subgrupos y «Sin grupo»). Cada grupo se puede plegar y
+    tiene una casilla para poner o quitar del mapa todas sus máquinas.
+  · En el mapa, un marco discontinuo de color rodea las máquinas de cada
+    grupo, con su nombre. Se puede ocultar en la leyenda («Grupos de
+    VirtualBox»). El botón de rejilla del grupo coloca juntas sus máquinas
+    y aparta las demás que hayan quedado dentro del marco.
+  · En el panel de la máquina aparece su grupo.
+  · Si cambias los grupos en VirtualBox, se ve aquí en unos segundos.
 
 Novedades 4.9.3
 - Doble clic sobre un enlace del mapa (la línea o su etiqueta): se abre una

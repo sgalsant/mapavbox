@@ -58,14 +58,16 @@ type VM struct {
 	Forwards     []PortFwd  `json:"forwards"`
 	Snapshots    []Snapshot `json:"snapshots"`
 	Guest        bool       `json:"guestInfo"`
+	Groups       []string   `json:"groups,omitempty"`
 	Error        string     `json:"error,omitempty"`
 }
 
 type VMListItem struct {
-	UUID         string `json:"uuid"`
-	Name         string `json:"name"`
-	State        string `json:"state"` // running | off (lo detallado va en /api/details)
-	Inaccessible bool   `json:"inaccessible,omitempty"`
+	UUID         string   `json:"uuid"`
+	Name         string   `json:"name"`
+	State        string   `json:"state"` // running | off (lo detallado va en /api/details)
+	Inaccessible bool     `json:"inaccessible,omitempty"`
+	Groups       []string `json:"groups,omitempty"` // grupos de VirtualBox («/Clase/SMR»); sin grupo = vacío
 }
 
 func listVMs() ([]VMListItem, error) {
@@ -78,13 +80,14 @@ func listVMs() ([]VMListItem, error) {
 	for _, v := range parseListVMs(runOut) {
 		running[v[1]] = true
 	}
+	groups := vmGroups(out)
 	var res []VMListItem
 	for _, v := range parseListVMs(out) {
 		st := "off"
 		if running[v[1]] {
 			st = "running"
 		}
-		it := VMListItem{UUID: v[1], Name: v[0], State: st}
+		it := VMListItem{UUID: v[1], Name: v[0], State: st, Groups: groups[v[1]]}
 		if strings.Contains(strings.ToLower(v[0]), "inaccessible") {
 			it.Inaccessible = true
 			it.Name = lastKnownName(v[1])
@@ -135,6 +138,7 @@ func vmInfo(uuid string) (VM, error) {
 		Name:    m["name"],
 		State:   m["VMState"],
 		OSType:  m["ostype"],
+		Groups:  splitGroups(m["groups"]),
 		Desc:    m["description"],
 		Chipset: m["chipset"],
 		CfgFile: m["CfgFile"],
@@ -267,4 +271,86 @@ func handleDetails(w http.ResponseWriter, r *http.Request) {
 		addNatNetForwards(&vms[i], host)
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "vms": vms, "host": host})
+}
+
+// ---------- Grupos de VirtualBox ----------
+// «list vms» no dice los grupos; «list --long vms» sí (líneas «Groups:»), pero es lenta con
+// muchas máquinas, así que se guarda y solo se vuelve a pedir si cambia la lista o pasan 20 s.
+
+var (
+	grpMu   sync.Mutex
+	grpKey  string
+	grpAt   time.Time
+	grpData map[string][]string
+)
+
+func vmGroups(listOut string) map[string][]string {
+	grpMu.Lock()
+	defer grpMu.Unlock()
+	if grpData != nil && grpKey == listOut && time.Since(grpAt) < 20*time.Second {
+		return grpData
+	}
+	out, err := vbox("list", "--long", "vms")
+	if err != nil {
+		if grpData != nil {
+			return grpData
+		}
+		return map[string][]string{}
+	}
+	grpData, grpKey, grpAt = parseLongGroups(out), listOut, time.Now()
+	return grpData
+}
+
+// invalidateGroups obliga a volver a leer los grupos (tras cambiar el de una máquina).
+func invalidateGroups() {
+	grpMu.Lock()
+	grpData = nil
+	grpMu.Unlock()
+}
+
+// parseLongGroups lee «Groups:» y «UUID:» de cada máquina en «list --long vms».
+// El orden de las líneas cambia entre versiones, así que se junta por bloques («Name:» abre uno).
+func parseLongGroups(out string) map[string][]string {
+	res := map[string][]string{}
+	var groups []string
+	uuid := ""
+	flush := func() {
+		if uuid != "" && len(groups) > 0 {
+			res[uuid] = groups
+		}
+		groups, uuid = nil, ""
+	}
+	for _, l := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		k, v, ok := strings.Cut(l, ":")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		switch strings.TrimSpace(k) {
+		case "Name":
+			if !strings.HasPrefix(l, " ") && !strings.HasPrefix(l, "\t") { // «Name:» de la máquina, no de una carpeta compartida
+				flush()
+			}
+		case "UUID":
+			if uuid == "" {
+				uuid = v
+			}
+		case "Groups":
+			groups = splitGroups(v)
+		}
+	}
+	flush()
+	return res
+}
+
+// splitGroups: «/Clase/SMR,/Pruebas» → [/Clase/SMR /Pruebas]; «/» (sin grupo) no cuenta.
+func splitGroups(v string) []string {
+	var g []string
+	for _, x := range strings.Split(v, ",") {
+		x = strings.TrimSpace(x)
+		if x != "" && x != "/" {
+			g = append(g, x)
+		}
+	}
+	return g
 }

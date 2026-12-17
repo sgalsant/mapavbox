@@ -7,15 +7,60 @@ function renderSidebar(){
   const detailState = new Map(data.vms.map(v=>[v.uuid,v.state]));
   const auto = isAuto();
   $(".sidelinks").style.display = auto ? "none" : "";
-  $("#vmlist").innerHTML = (auto ? `<div class="note blue" style="margin:4px 6px 8px">Este mapa muestra <b>solas</b> las máquinas encendidas: aparecen al arrancarlas. Al apagar una, sigue 30 s (con borde discontinuo) para que puedas seleccionarla y cambiarla; mientras la tengas seleccionada no se quita.</div>` : "") + vmList.filter(v=>!q||v.name.toLowerCase().includes(q)).map(v=>{
+  const vmRow = v=>{
     const st = detailState.get(v.uuid) || (v.state==="running"?"running":"poweroff");
     if (v.inaccessible) return `<div class="vmi inacc" title="VirtualBox no puede leer su configuración"><span style="width:15px;display:flex;color:var(--err)">${I("alert")}</span><span class="nm">${esc(v.name)}</span><button class="btn sm" data-bak="${v.uuid}">Recuperar</button></div>`;
     return `<label class="vmi" title="${esc(v.name)} · ${esc(stLabel(st))}${(()=>{const d=data.vms.find(x=>x.uuid===v.uuid); return d&&d.description? "\n\n"+esc(d.description):"";})()}"><input type="checkbox" data-vm="${v.uuid}" ${selected.has(v.uuid)?"checked":""} ${auto?"disabled":""}>`+
       `<span class="dot ${st==="running"?"running":""}" style="${st!=="running"&&st!=="poweroff"?"background:"+stColor(st):""}"></span><span class="nm">${esc(v.name)}</span></label>`;
-  }).join("") || `<div style="padding:10px;color:var(--mute)">${vmList.length?"Sin resultados":"No hay máquinas"}</div>`;
+  };
+  const shown = vmList.filter(v=>!q||v.name.toLowerCase().includes(q)||(v.groups||[]).some(g=>g.toLowerCase().includes(q)));
+  $("#vmlist").innerHTML = (auto ? `<div class="note blue" style="margin:4px 6px 8px">Este mapa muestra <b>solas</b> las máquinas encendidas: aparecen al arrancarlas. Al apagar una, sigue 30 s (con borde discontinuo) para que puedas seleccionarla y cambiarla; mientras la tengas seleccionada no se quita.</div>` : "") +
+    (vmList.some(v=>(v.groups||[]).length) ? groupedList(shown, vmRow, auto, !!q) : shown.map(vmRow).join("")) ||
+    `<div style="padding:10px;color:var(--mute)">${vmList.length?"Sin resultados":"No hay máquinas"}</div>`;
   $("#sidefoot").innerHTML = (!vboxOK ? "Sin conexión con VirtualBox" : auto ? `${runningIds().length} encendidas de ${vmList.length} máquinas` : `${selected.size} de ${vmList.length} máquinas en el mapa`) +
     `<span class="livepill ${live?"on":""}" title="${live?"Los cambios de VirtualBox (encender, apagar, configurar…) se reflejan al instante":"Actualización periódica cada pocos segundos"}"><i></i>${live?"En vivo":"Periódico"}</span>`;
 }
+/* ---------- Grupos de VirtualBox en la lista ----------
+   Como en VirtualBox: una cabecera por grupo («/Clase/SMR» se ve «Clase › SMR», con sangría),
+   que se pliega y tiene una casilla para poner o quitar del mapa todas sus máquinas.
+   Una máquina en varios grupos aparece en cada uno. */
+let groupsClosed = new Set(ls.get("mv.groupsClosed", []));
+const groupLabel = g => g.split("/").filter(Boolean).join(" › ");
+function groupedList(vms, row, auto, searching){
+  const by = new Map(), loose = [];
+  for (const v of vms){ const gs = v.groups||[]; if (!gs.length) loose.push(v); for (const g of gs){ if (!by.has(g)) by.set(g, []); by.get(g).push(v); } }
+  // también los grupos «padre» sin máquinas propias, para que se vea el árbol
+  for (const g of [...by.keys()]){ const p = g.split("/").filter(Boolean); for (let i=1;i<p.length;i++){ const k="/"+p.slice(0,i).join("/"); if (!by.has(k)) by.set(k, []); } }
+  const inside = g => vms.filter(v=>(v.groups||[]).some(x=>x===g || x.startsWith(g+"/")));
+  const hidden = g => [...groupsClosed].some(c=>g!==c && g.startsWith(c+"/"));
+  let h = "";
+  for (const g of [...by.keys()].sort((a,b)=>a.localeCompare(b,"es"))){
+    if (hidden(g) && !searching) continue;
+    const all = inside(g), depth = g.split("/").filter(Boolean).length-1, closed = groupsClosed.has(g) && !searching;
+    const nOn = all.filter(v=>selected.has(v.uuid)).length;
+    h += `<div class="vgrp" style="--d:${depth}" data-group="${esc(g)}">
+      <button class="vgtog" data-gtoggle="${esc(g)}" title="${closed?"Desplegar":"Plegar"} el grupo" aria-expanded="${!closed}">${I("down")}</button>
+      <input type="checkbox" data-gsel="${esc(g)}" ${all.length&&nOn===all.length?"checked":""} ${auto||!all.length?"disabled":""} title="Poner o quitar del mapa todas las máquinas del grupo">
+      <span class="vgnm" title="Grupo de VirtualBox ${esc(g)}">${esc(g.split("/").filter(Boolean).pop())}</span>
+      <button class="vgjoin" data-gjoin="${esc(g)}" title="Colocar juntas en el mapa las máquinas de este grupo" ${nOn?"":"disabled"}>${I("layout")}</button><span class="vgn">${all.length}</span></div>`;
+    if (!closed) h += `<div class="vgbody" style="--d:${depth}">${by.get(g).map(row).join("")}</div>`;
+  }
+  if (loose.length) h += `<div class="vgrp" style="--d:0"><span class="vgtog"></span><span></span><span class="vgnm">Sin grupo</span><span></span><span class="vgn">${loose.length}</span></div><div class="vgbody" style="--d:0">${loose.map(row).join("")}</div>`;
+  // casillas a medias (algunas máquinas del grupo sí y otras no)
+  setTimeout(()=>{ for (const c of document.querySelectorAll("[data-gsel]")){ const a=inside(c.dataset.gsel), n=a.filter(v=>selected.has(v.uuid)).length; c.indeterminate = n>0 && n<a.length; } });
+  return h;
+}
+$("#vmlist").addEventListener("click", e=>{
+  const t = e.target.closest("[data-gtoggle]");
+  if (t){ const g=t.dataset.gtoggle; groupsClosed.has(g) ? groupsClosed.delete(g) : groupsClosed.add(g); ls.set("mv.groupsClosed", [...groupsClosed]); renderSidebar(); return; }
+  const j = e.target.closest("[data-gjoin]"); if (j){ e.preventDefault(); joinGroup(j.dataset.gjoin); }
+});
+$("#vmlist").addEventListener("change", e=>{
+  const g = e.target.dataset.gsel; if (g==null) return;
+  const all = vmList.filter(v=>(v.groups||[]).some(x=>x===g || x.startsWith(g+"/")));
+  all.forEach(v=> e.target.checked ? selected.add(v.uuid) : selected.delete(v.uuid));
+  persistMap(); editing=null; loadDetails();
+});
 $("#vmlist").addEventListener("click", e=>{
   const b=e.target.closest("[data-bak]"); if (!b) return;
   sel="bak:"+b.dataset.bak; editing=null; hwDraft=null; infoEdit=null; renderGraph(); renderInspector();
@@ -213,3 +258,28 @@ for (const side of ["L","R"]){
   });
 }
 addEventListener("resize", debounce(()=>{ for (const s of ["L","R"]){ const v = ls.get(PANEL_W[s].key, null); if (v) setPanelWidth(s, v, false); } }, 200));
+
+// Coloca juntas (en rejilla, alrededor de donde estaban) las máquinas de un grupo que están
+// en el mapa, para que su marco no abarque otras máquinas.
+function joinGroup(g){
+  const ns = nodes.filter(n=>n.kind==="vm" && (vmList.find(v=>v.uuid===n.vm.uuid)?.groups||[]).some(x=>x===g || x.startsWith(g+"/")));
+  if (!ns.length){ toast("Ninguna máquina de ese grupo está en el mapa", true); return; }
+  const cx = ns.reduce((a,n)=>a+pos[n.id].x,0)/ns.length, cy = ns.reduce((a,n)=>a+pos[n.id].y,0)/ns.length;
+  const cols = Math.ceil(Math.sqrt(ns.length)), rows = Math.ceil(ns.length/cols);
+  const w = Math.max(...ns.map(n=>n.w)) + 40, h = Math.max(...ns.map(n=>n.h)) + 50;
+  ns.sort((a,b)=>a.vm.name.localeCompare(b.vm.name,"es")).forEach((n,i)=>{
+    pos[n.id] = {x: cx + (i%cols - (cols-1)/2)*w, y: cy + (Math.floor(i/cols) - (rows-1)/2)*h};
+  });
+  // las máquinas de fuera que hayan quedado dentro del marco se apartan a la derecha
+  const pad = 40, mem = new Set(ns.map(n=>n.id));
+  const x0 = Math.min(...ns.map(n=>pos[n.id].x-n.w/2))-pad, x1 = Math.max(...ns.map(n=>pos[n.id].x+n.w/2))+pad;
+  const y0 = Math.min(...ns.map(n=>pos[n.id].y-n.h/2))-pad, y1 = Math.max(...ns.map(n=>pos[n.id].y+n.h/2))+pad;
+  let off = 0;
+  for (const n of nodes){
+    if (mem.has(n.id)) continue;
+    const p = pos[n.id]; if (!p) continue;
+    if (p.x+n.w/2 > x0 && p.x-n.w/2 < x1 && p.y+n.h/2 > y0 && p.y-n.h/2 < y1){ pos[n.id] = {x: x1 + n.w/2 + 30, y: y0 + n.h/2 + off}; off += n.h + 30; }
+  }
+  savePos(); renderGraph();
+  toast(`Máquinas de «${g.split("/").filter(Boolean).join(" › ")}» colocadas juntas`);
+}

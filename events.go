@@ -203,6 +203,7 @@ func startWatcher() {
 			// agrupa ráfagas (VirtualBox escribe varias veces seguidas)
 			if len(pending) > 0 && time.Since(pendingAt) >= 1200*time.Millisecond {
 				clearPermCache()
+				invalidateGroups() // los grupos se guardan en los .vbox y en VirtualBox.xml
 				broadcast(fmt.Sprintf(`{"type":"change","reason":%q}`, pending[0]))
 				pending, pendingAt = nil, time.Time{}
 			}

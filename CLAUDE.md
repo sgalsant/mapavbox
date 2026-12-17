@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.9.3** (`var version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.9.4** (`var version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -75,3 +75,4 @@ Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de 
 - Actualizaciones: `update.go` (`/api/update` GET = comparar con la release «latest» de GitHub, o `MAPAVBOX_UPDATE_URL`; POST install/skip/check; `installUpdate` descarga, comprueba tamaño, «MZ» y `MapaVBox.exe.sha256`, renombra el actual a `.old` y `restartInto` arranca el nuevo con `-updated-from PID -port N`; si no contesta en 25 s vuelve atrás y `relisten`). El nuevo espera al puerto (`listenAfterUpdate`) y borra el `.old`. Frontend: `29-actualizar.js` (aviso al arrancar, progreso por SSE `type:"update"`, recarga al cambiar `MV.version`; sección en Ajustes). `version` es `var` para probar con `-ldflags "-X main.version=4.9"` (ver `pruebas/actualizar.py`).
 - Ancho de paneles: separadores `#splitL`/`#splitR` (en `main`, posición absoluta según `--lw`/`--rw`) y `setPanelWidth` en `05-paneles.js` (se guarda en `mv.panelLW`/`mv.panelRW`; doble clic = ancho normal; flechas con el teclado).
 - Editar un enlace: doble clic en `[data-edge]`/`[data-elabel]` (detección propia con `lastClick` «edge:id» en `08-lienzo.js`) → `openNicEditDialog(uuid, slot)` en `06-nicform.js` (usa `mountNicForm`, `previewChanges` y `applyNic`).
+- Grupos de VirtualBox: `vmGroups`/`parseLongGroups` en `vm.go` (de `list --long vms`, en caché; `invalidateGroups` al detectar cambios en `events.go`); `VMListItem.Groups` y `VM.Groups` (de `groups` en showvminfo). Frontend: `groupedList` y `joinGroup` en `05-paneles.js` (plegado en `mv.groupsClosed`), `groupFrames` en `03-mapa.js` (marcos detrás, nombres delante; `mv.showGroups`, casilla en la leyenda).

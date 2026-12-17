@@ -41,7 +41,7 @@ function vmPanel(vm){
   const act = vm.nics.filter(n=>n.type!=="none");
   const free = vm.nics.filter(n=>n.type==="none").map(n=>n.slot);
   const ro = !canWrite(vm);
-  let h = `<h3>${esc(vm.name)}</h3><div class="sub"><span class="chip" style="color:${stColor(vm.state)};border-color:${stColor(vm.state)}55">${esc(stLabel(vm.state))}</span> ${esc(osShort(vm.osType))}${ro?'<span class="lockb">${I("lock")}Solo lectura</span>':""}</div>`;
+  let h = `<h3>${esc(vm.name)}</h3><div class="sub"><span class="chip" style="color:${stColor(vm.state)};border-color:${stColor(vm.state)}55">${esc(stLabel(vm.state))}</span> ${esc(osShort(vm.osType))}${ro?'<span class="lockb">${I("lock")}Solo lectura</span>':""}${(vm.groups||[]).map(g=>` <span class="chip grpchip" title="Grupo de VirtualBox ${esc(g)}">${I("folder")}${esc(g.split("/").filter(Boolean).join(" › "))}</span>`).join("")}</div>`;
   h += infoEdit && infoEdit.uuid===vm.uuid ? infoForm(vm) :
     (vm.description ? `<div class="desc">${esc(vm.description)}</div>` : "") +
     `<button class="btn sm" id="infoEditBtn" style="margin-top:${vm.description?0:8}px" ${isOff(vm.state)&&!ro?"":"disabled"} title="${ro?"Solo lectura para tu usuario":!isOff(vm.state)?"Apaga la máquina para cambiar el nombre o la descripción":"Cambiar el nombre y la descripción"}">${I("pencil")}${vm.description?"Nombre y descripción":"Renombrar / añadir descripción"}</button>` +

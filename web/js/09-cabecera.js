@@ -18,6 +18,7 @@ document.addEventListener("keydown", e=>{
   else if (!e.ctrlKey && !e.metaKey && (e.key==="-"||e.key==="_")){ e.preventDefault(); zoomBy(1/1.2); }
 });
 $("#legend").addEventListener("click", e=>{ if (e.target.closest("#legToggle")){ legendOpen=!legendOpen; ls.set("mv.legend", legendOpen); renderLegend(); } });
+$("#legend").addEventListener("change", e=>{ if (e.target.id==="legGroups"){ showGroups = e.target.checked; ls.set("mv.showGroups", showGroups); renderGraph(); } });
 $("#bLayout").onclick = ()=>{ layout(true); fitView(); renderGraph(); };
 $("#bRefresh").onclick = async ()=>{ await loadVMs(); await loadDetails(false, true); toast("Actualizado"); };
 $("#bPng").onclick = exportPNG;

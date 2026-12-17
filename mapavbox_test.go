@@ -271,3 +271,20 @@ func TestKnownHosts(t *testing.T) {
 		t.Fatal("copia")
 	}
 }
+
+func TestLongGroups(t *testing.T) {
+	out := "Name:            Router\nGroups:          /Clase/SMR,/Pruebas\nUUID:            11111111-1111-1111-1111-111111111111\n" +
+		"Shared folders:\nName: 'compartida', Host path: 'C:\\x'\n\n" +
+		"Name:            Kali\nGroups:          /\nUUID:            66666666-6666-6666-6666-666666666666\nSnapshots:\n   Name: base (UUID: 99999999-9999-9999-9999-999999999999)\n\n" +
+		"Name:            Web\nUUID:            22222222-2222-2222-2222-222222222222\nGroups:          /Clase\n"
+	g := parseLongGroups(out)
+	if len(g["11111111-1111-1111-1111-111111111111"]) != 2 || g["11111111-1111-1111-1111-111111111111"][0] != "/Clase/SMR" {
+		t.Fatal("router", g)
+	}
+	if _, ok := g["66666666-6666-6666-6666-666666666666"]; ok {
+		t.Fatal("kali sin grupo", g)
+	}
+	if len(g["22222222-2222-2222-2222-222222222222"]) != 1 {
+		t.Fatal("web", g)
+	}
+}
