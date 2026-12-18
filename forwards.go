@@ -58,15 +58,23 @@ func parseNatForwards(out string) []PortFwd {
 func parseNatNetRules(out string) map[string][]PortFwd {
 	res := map[string][]PortFwd{}
 	cur := ""
+	ipv6 := false // las reglas de «Port-forwarding (ipv6)» no son de IPv4 aunque se parezcan
 	for _, l := range strings.Split(out, "\n") {
 		l = strings.TrimRight(l, "\r")
 		t := strings.TrimSpace(l)
 		for _, k := range []string{"Name:", "NetworkName:"} {
 			if strings.HasPrefix(t, k) {
-				cur = strings.TrimSpace(t[len(k):])
+				cur, ipv6 = strings.TrimSpace(t[len(k):]), false
 			}
 		}
-		if m := reNatRule.FindStringSubmatch(l); m != nil && cur != "" {
+		low := strings.ToLower(t)
+		switch {
+		case strings.HasPrefix(low, "port-forwarding (ipv6)"):
+			ipv6 = true
+		case strings.HasPrefix(low, "port-forwarding (ipv4)"), strings.HasPrefix(low, "loopback mappings"):
+			ipv6 = false
+		}
+		if m := reNatRule.FindStringSubmatch(l); m != nil && cur != "" && !ipv6 {
 			hp, _ := strconv.Atoi(m[4])
 			gp, _ := strconv.Atoi(m[6])
 			res[cur] = append(res[cur], PortFwd{Name: m[1], Proto: m[2], HostIP: m[3], HostPort: hp, GuestIP: m[5], GuestPort: gp, Via: "natnetwork", Network: cur})

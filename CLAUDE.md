@@ -1,6 +1,6 @@
 # MapaVBox — contexto para Claude Code
 
-Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.9.4** (`var version` en `main.go`).
+Herramienta de Santiago Galván Sánchez (profesor de redes, IES Ana Luisa Benítez) para que el alumnado de SMR/ASIR vea y configure visualmente la red de sus máquinas de VirtualBox. Licencia CC BY-NC 4.0. Versión actual: **4.9.5** (`var version` en `main.go`).
 
 ## Qué es
 - Un único `.exe` de Windows escrito en **Go sin dependencias externas** (solo biblioteca estándar).
@@ -76,3 +76,4 @@ Sin probar aún en Windows real: ventanas «Examinar…» de Windows, reglas de 
 - Ancho de paneles: separadores `#splitL`/`#splitR` (en `main`, posición absoluta según `--lw`/`--rw`) y `setPanelWidth` en `05-paneles.js` (se guarda en `mv.panelLW`/`mv.panelRW`; doble clic = ancho normal; flechas con el teclado).
 - Editar un enlace: doble clic en `[data-edge]`/`[data-elabel]` (detección propia con `lastClick` «edge:id» en `08-lienzo.js`) → `openNicEditDialog(uuid, slot)` en `06-nicform.js` (usa `mountNicForm`, `previewChanges` y `applyNic`).
 - Grupos de VirtualBox: `vmGroups`/`parseLongGroups` en `vm.go` (de `list --long vms`, en caché; `invalidateGroups` al detectar cambios en `events.go`); `VMListItem.Groups` y `VM.Groups` (de `groups` en showvminfo). Frontend: `groupedList` y `joinGroup` en `05-paneles.js` (plegado en `mv.groupsClosed`), `groupFrames` en `03-mapa.js` (marcos detrás, nombres delante; `mv.showGroups`, casilla en la leyenda).
+- Redes NAT: `/api/natnetwork` en `nic.go` con acciones add (por defecto), modify (CIDR/DHCP/habilitada; `natNetUsers` impide cambiar la red o deshabilitarla con máquinas encendidas), remove (solo si nadie la usa), restore (deshacer un remove, con reglas), rule-add/rule-delete. `NatNet.Gateway` (Gateway o IP). `parseNatNetRules` ignora «Port-forwarding (ipv6)». Frontend: `30-rednat.js` (`natNetSection` en el panel de la red; `nnDraft`, `nnRule`).

@@ -155,12 +155,21 @@ func handleNic(w http.ResponseWriter, r *http.Request) {
 	runPlanBackup(w, plan, vm, act, c.DryRun)
 }
 
-// handleNatNetwork crea una Red NAT (no necesita permisos de administrador).
+// handleNatNetwork crea, cambia o quita una Red NAT (no necesita permisos de administrador:
+// las Redes NAT son de cada usuario de Windows).
+//   - add (por defecto): natnetwork add --netname N --network CIDR --enable --dhcp on|off
+//   - modify: cambiar la red (CIDR), el DHCP o habilitarla/deshabilitarla
+//   - remove: quitarla, solo si ninguna tarjeta la usa
+//   - restore: volver a crearla con sus reglas (para Deshacer un «remove»)
 func handleNatNetwork(w http.ResponseWriter, r *http.Request) {
 	var c struct {
-		Name string `json:"name"`
-		CIDR string `json:"cidr"`
-		DHCP bool   `json:"dhcp"`
+		Action  string    `json:"action"`
+		Name    string    `json:"name"`
+		CIDR    string    `json:"cidr"`
+		DHCP    *bool     `json:"dhcp"`
+		Enabled *bool     `json:"enabled"`
+		Rules   []PortFwd `json:"rules"`
+		DryRun  bool      `json:"dryRun"`
 	}
 	if !readJSON(w, r, &c) {
 		return
@@ -170,25 +179,193 @@ func handleNatNetwork(w http.ResponseWriter, r *http.Request) {
 		errJSON(w, err, nil)
 		return
 	}
-	ip, ipnet, err := net.ParseCIDR(strings.TrimSpace(c.CIDR))
-	if err != nil || ip.To4() == nil {
-		errJSON(w, errors.New("la red debe tener formato CIDR, por ejemplo 10.0.50.0/24"), nil)
+	cidr := ""
+	if strings.TrimSpace(c.CIDR) != "" {
+		ip, ipnet, err := net.ParseCIDR(strings.TrimSpace(c.CIDR))
+		if err != nil || ip.To4() == nil {
+			errJSON(w, errors.New("la red debe tener formato CIDR, por ejemplo 10.0.50.0/24"), nil)
+			return
+		}
+		if ones, _ := ipnet.Mask.Size(); ones > 29 {
+			errJSON(w, errors.New("la red es demasiado pequeña: usa una /29 o mayor (por ejemplo /24)"), nil)
+			return
+		}
+		cidr = ipnet.String()
+	}
+	var cur *NatNet
+	for _, nn := range hostInfoCached().NatNets {
+		if nn.Name == name {
+			x := nn
+			cur = &x
+		}
+	}
+	var plan [][]string
+	switch c.Action {
+	case "", "add", "restore":
+		if cur != nil {
+			errJSON(w, fmt.Errorf("ya existe una Red NAT llamada «%s»", name), nil)
+			return
+		}
+		if cidr == "" {
+			errJSON(w, errors.New("indica la red, por ejemplo 10.0.50.0/24"), nil)
+			return
+		}
+		dhcp := c.DHCP == nil || *c.DHCP
+		add := []string{"natnetwork", "add", "--netname", name, "--network", cidr, "--enable", "--dhcp", onOff(dhcp)}
+		if c.Enabled != nil && !*c.Enabled {
+			add[6] = "--disable"
+		}
+		plan = append(plan, add)
+		if c.Action == "restore" {
+			for _, rl := range c.Rules {
+				plan = append(plan, []string{"natnetwork", "modify", "--netname", name, "--port-forward-4",
+					fmt.Sprintf("%s:%s:[%s]:%d:[%s]:%d", rl.Name, rl.Proto, rl.HostIP, rl.HostPort, rl.GuestIP, rl.GuestPort)})
+			}
+		}
+	case "modify":
+		if cur == nil {
+			errJSON(w, fmt.Errorf("no existe la Red NAT «%s»", name), nil)
+			return
+		}
+		_, running := natNetUsers(name)
+		m := []string{"natnetwork", "modify", "--netname", name}
+		if cidr != "" && cidr != cur.CIDR {
+			if len(running) > 0 {
+				errJSON(w, fmt.Errorf("para cambiar la red apaga antes: %s", strings.Join(running, ", ")), nil)
+				return
+			}
+			m = append(m, "--network", cidr)
+		}
+		if c.DHCP != nil && *c.DHCP != cur.DHCP {
+			m = append(m, "--dhcp", onOff(*c.DHCP))
+		}
+		if c.Enabled != nil && *c.Enabled != cur.Enabled {
+			if !*c.Enabled && len(running) > 0 {
+				errJSON(w, fmt.Errorf("no se puede deshabilitar mientras la usan máquinas encendidas: %s", strings.Join(running, ", ")), nil)
+				return
+			}
+			if *c.Enabled {
+				m = append(m, "--enable")
+			} else {
+				m = append(m, "--disable")
+			}
+		}
+		if len(m) == 4 {
+			writeJSON(w, 200, map[string]any{"ok": true, "commands": []cmdResult{}, "nothing": true})
+			return
+		}
+		plan = append(plan, m)
+	case "rule-add", "rule-delete": // reglas de reenvío de la propia Red NAT (desde su panel)
+		if cur == nil {
+			errJSON(w, fmt.Errorf("no existe la Red NAT «%s»", name), nil)
+			return
+		}
+		if len(c.Rules) != 1 {
+			errJSON(w, errBadRequest, nil)
+			return
+		}
+		rl := c.Rules[0]
+		del := c.Action == "rule-delete"
+		if err := validRule(rl, del); err != nil {
+			errJSON(w, err, nil)
+			return
+		}
+		if del {
+			plan = append(plan, []string{"natnetwork", "modify", "--netname", name, "--port-forward-4", "delete", rl.Name})
+			break
+		}
+		for _, x := range cur.Rules {
+			if strings.EqualFold(x.Name, rl.Name) {
+				errJSON(w, fmt.Errorf("ya hay una regla «%s» en esta Red NAT", rl.Name), nil)
+				return
+			}
+		}
+		if rl.GuestIP == "" {
+			errJSON(w, errors.New("indica la IP de la máquina dentro de la Red NAT (por ejemplo 10.0.2.4)"), nil)
+			return
+		}
+		if _, ipn, err := net.ParseCIDR(cur.CIDR); err == nil && !ipn.Contains(net.ParseIP(rl.GuestIP)) {
+			errJSON(w, fmt.Errorf("la IP %s no es de esta Red NAT (%s)", rl.GuestIP, cur.CIDR), nil)
+			return
+		}
+		if h := strings.TrimSpace(rl.HostIP); rl.Proto == "tcp" && (h == "" || h == "127.0.0.1" || h == "0.0.0.0") {
+			if p := portProblem(rl.HostPort, allForwardUses(), "", ""); p != "" {
+				errJSON(w, errors.New(p+". Elige otro puerto del PC"), nil)
+				return
+			}
+		}
+		plan = append(plan, []string{"natnetwork", "modify", "--netname", name, "--port-forward-4",
+			fmt.Sprintf("%s:%s:[%s]:%d:[%s]:%d", rl.Name, rl.Proto, rl.HostIP, rl.HostPort, rl.GuestIP, rl.GuestPort)})
+	case "remove":
+		if cur == nil {
+			errJSON(w, fmt.Errorf("no existe la Red NAT «%s»", name), nil)
+			return
+		}
+		if users, _ := natNetUsers(name); len(users) > 0 {
+			errJSON(w, fmt.Errorf("no se puede quitar: la usan %s. Cambia antes sus tarjetas a otra red", strings.Join(users, ", ")), nil)
+			return
+		}
+		plan = append(plan, []string{"natnetwork", "remove", "--netname", name})
+	default:
+		errJSON(w, errBadRequest, nil)
 		return
 	}
-	a := []string{"natnetwork", "add", "--netname", name, "--network", ipnet.String(), "--enable", "--dhcp", onOff(c.DHCP)}
+	var cmds []cmdResult
+	if c.DryRun {
+		for _, a := range plan {
+			cmds = append(cmds, cmdResult{Cmd: cmdString(a), OK: true})
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "dryRun": true, "commands": cmds})
+		return
+	}
 	modMu.Lock()
 	defer modMu.Unlock()
-	cr := cmdResult{Cmd: cmdString(a)}
-	out, err := vbox(a...)
-	cr.Output = strings.TrimSpace(out)
-	if err != nil {
-		cr.Output = err.Error()
-		errJSON(w, err, []cmdResult{cr})
-		return
+	defer invalidateHostCache()
+	for _, a := range plan {
+		cr := cmdResult{Cmd: cmdString(a)}
+		out, err := vbox(a...)
+		cr.Output = strings.TrimSpace(out)
+		if err != nil {
+			cr.Output = err.Error()
+			cmds = append(cmds, cr)
+			errJSON(w, err, cmds)
+			return
+		}
+		cr.OK = true
+		cmds = append(cmds, cr)
 	}
-	cr.OK = true
-	invalidateHostCache()
-	writeJSON(w, 200, map[string]any{"ok": true, "commands": []cmdResult{cr}})
+	if strings.HasPrefix(c.Action, "rule-") {
+		invalidateForwardUses()
+	}
+	res := map[string]any{"ok": true, "commands": cmds}
+	if cur != nil {
+		res["before"] = cur // para Deshacer
+	}
+	writeJSON(w, 200, res)
+}
+
+// natNetUsers: máquinas con alguna tarjeta en esa Red NAT (todas, y las que están encendidas).
+func natNetUsers(name string) (all, running []string) {
+	vms, err := listVMs()
+	if err != nil {
+		return nil, nil
+	}
+	for _, it := range vms {
+		vm, err := vmInfo(it.UUID)
+		if err != nil {
+			continue
+		}
+		for _, n := range vm.NICs {
+			if n.Type == "natnetwork" && n.Network == name {
+				all = append(all, "«"+vm.Name+"»")
+				if isLive(vm.State) {
+					running = append(running, "«"+vm.Name+"»")
+				}
+				break
+			}
+		}
+	}
+	return
 }
 
 func onOff(b bool) string {

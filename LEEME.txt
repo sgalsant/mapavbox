@@ -1,4 +1,4 @@
-MapaVBox 4.9.4 — Mapa de red de VirtualBox
+MapaVBox 4.9.5 — Mapa de red de VirtualBox
 =========================================
 
 Autor: Santiago Galván Sánchez (© 2026)
@@ -22,6 +22,21 @@ Qué hace
   nombres casi iguales («LAN»/«lan»), puente a una tarjeta que no existe en
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
+
+Novedades 4.9.5
+- Redes NAT, revisadas y ampliadas. Al pulsar una Red NAT en el mapa:
+  · Se ve su red, su puerta de enlace y DNS (la .1), si tiene DHCP y si
+    está habilitada.
+  · «Cambiar red, DHCP o estado»: cambiar el CIDR (con las máquinas que la
+    usan apagadas), activar o quitar el DHCP y habilitarla o deshabilitarla,
+    con la vista previa del comando y Deshacer.
+  · «Quitar la Red NAT» si ninguna tarjeta la usa (Deshacer la vuelve a
+    crear con sus reglas).
+  · Reenvío de puertos de la propia red: lista de reglas con la máquina a la
+    que apunta cada una (si se conoce su IP), añadir (comprueba que la IP es
+    de la red y que el puerto del PC está libre) y quitar.
+- Corregido: las reglas IPv6 de una Red NAT ya no se confunden con las de
+  IPv4, y se leen bien las Redes NAT de VirtualBox 6.x/7.0 y 7.1.
 
 Novedades 4.9.4
 - Grupos de VirtualBox:

@@ -21,6 +21,7 @@ type NatNet struct {
 	CIDR    string    `json:"cidr"`
 	Enabled bool      `json:"enabled"`
 	DHCP    bool      `json:"dhcp"`
+	Gateway string    `json:"gateway,omitempty"` // puerta de enlace (y DNS) de la red: la .1
 }
 
 type HostInfo struct {
@@ -123,7 +124,11 @@ func hostInfo() HostInfo {
 				if rl == nil {
 					rl = []PortFwd{}
 				}
-				h.NatNets = append(h.NatNets, NatNet{Name: name, CIDR: cidr, Enabled: !ok || yes(en), DHCP: yes(dhcp), Rules: rl})
+				gw := b["Gateway"]
+				if gw == "" {
+					gw = b["IP"] // VirtualBox 6.x y 7.0
+				}
+				h.NatNets = append(h.NatNets, NatNet{Name: name, CIDR: cidr, Enabled: !ok || yes(en), DHCP: yes(dhcp), Rules: rl, Gateway: gw})
 			}
 		}
 	}()

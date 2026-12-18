@@ -578,3 +578,7 @@ body.resizing main{transition:none}
 .vgrp:hover .vgjoin:not(:disabled),.vgjoin:focus-visible{opacity:1}
 .vgjoin:hover{background:#E2E8F0;color:var(--ink)}
 .vgjoin .i{width:13px;height:13px}
+/* Red NAT: configuración y reglas */
+.ed .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ed label.ck{display:flex;gap:6px;align-items:center;font-weight:400}
+.cmd.bad{background:#7F1D1D;border-color:#991B1B;color:#FEE2E2}

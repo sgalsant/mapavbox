@@ -288,3 +288,20 @@ func TestLongGroups(t *testing.T) {
 		t.Fatal("web", g)
 	}
 }
+
+func TestNatNetFormats(t *testing.T) {
+	// VirtualBox 7.1
+	v71 := "Name:         Red1\nNetwork:      10.0.50.0/24\nGateway:      10.0.50.1\nDHCP Server:  Yes\nIPv6:         No\nEnabled:      Yes\n" +
+		"Port-forwarding (ipv4)\n        ssh:tcp:[]:2222:[10.0.50.4]:22\nPort-forwarding (ipv6)\n        ssh6:tcp:[]:2222:[fd17::4]:22\n" +
+		"loopback mappings (ipv4)\n        127.0.0.1=2\n\n"
+	// VirtualBox 6.x / 7.0
+	v60 := "NetworkName:    Red2\nIP:             192.168.99.1\nNetwork:        192.168.99.0/24\nIPv6 Enabled:   No\nDHCP Enabled:   No\nEnabled:        No\nloopback mappings (ipv4)\n        127.0.0.1=2\n"
+	r := parseNatNetRules(v71 + v60)
+	if len(r["Red1"]) != 1 || r["Red1"][0].GuestIP != "10.0.50.4" {
+		t.Fatalf("reglas: %v", r)
+	}
+	bs := parseBlocks(v71 + v60)
+	if len(bs) != 2 || bs[0]["Gateway"] != "10.0.50.1" || bs[1]["IP"] != "192.168.99.1" || bs[1]["DHCP Enabled"] != "No" || bs[1]["Enabled"] != "No" {
+		t.Fatalf("bloques: %v", bs)
+	}
+}

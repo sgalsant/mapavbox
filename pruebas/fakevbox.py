@@ -97,7 +97,7 @@ def main(a):
         return
     if a[:2] == ["list", "natnetworks"]:
         for n in s["natnets"]:
-            print(f"Name:         {n['name']}\nNetwork:      {n['cidr']}\nGateway:      x\nDHCP Server:  {'Yes' if n['dhcp'] else 'No'}\nIPv6:         No\nEnabled:      Yes")
+            print(f"Name:         {n['name']}\nNetwork:      {n['cidr']}\nGateway:      {n['cidr'].rsplit('.',1)[0]}.1\nDHCP Server:  {'Yes' if n['dhcp'] else 'No'}\nIPv6:         No\nEnabled:      {'Yes' if n.get('enabled', True) else 'No'}")
             rules = n.get("rules", ["ssh-kali:tcp:[]:2223:[10.0.2.4]:22"] if n["name"] == "NatNetwork" else [])
             if rules: print("Port-forwarding (ipv4)\n" + "\n".join("        " + r for r in rules))
             print()
@@ -274,11 +274,21 @@ def main(a):
         else: n.setdefault("fwd", []).append(a[3])
         save(s); return
     if a[:2] == ["natnetwork", "modify"]:
-        d = a[2:]; name = d[d.index("--netname")+1]; k = d.index("--port-forward-4")
+        d = a[2:]; name = d[d.index("--netname")+1]
         nn = next(x for x in s["natnets"] if x["name"] == name)
-        if d[k+1] == "delete": nn["rules"] = [r for r in nn.get("rules", []) if r.split(":")[0] != d[k+2]]
-        else: nn.setdefault("rules", []).append(d[k+1])
+        if "NatNetwork" == name and "rules" not in nn: nn["rules"] = ["ssh-kali:tcp:[]:2223:[10.0.2.4]:22"]
+        if "--port-forward-4" in d:
+            k = d.index("--port-forward-4")
+            if d[k+1] == "delete": nn["rules"] = [r for r in nn.get("rules", []) if r.split(":")[0] != d[k+2]]
+            else: nn.setdefault("rules", []).append(d[k+1])
+        if "--dhcp" in d: nn["dhcp"] = d[d.index("--dhcp")+1] == "on"
+        if "--network" in d: nn["cidr"] = d[d.index("--network")+1]
+        if "--enable" in d: nn["enabled"] = True
+        if "--disable" in d: nn["enabled"] = False
         save(s); return
+    if a[:2] == ["natnetwork", "remove"]:
+        name = a[a.index("--netname")+1]
+        s["natnets"] = [x for x in s["natnets"] if x["name"] != name]; save(s); return
     if a[0] == "controlvm" and re.match(r"nicpromisc\d+$", a[2]):
         v = find(s, a[1]); v["nics"][a[2][10:]]["promisc"] = a[3]; save(s); return
     if a[0] == "controlvm" and re.match(r"nictrace(file)?\d+$", a[2]):
@@ -297,8 +307,11 @@ def main(a):
             n["cable"] = a[3]
         save(s); return
     if a[:2] == ["natnetwork", "add"]:
-        d = dict(zip(a[2::2], a[3::2]))
-        s["natnets"].append({"name": d["--netname"], "cidr": d["--network"], "dhcp": d.get("--dhcp") == "on"})
+        d = {}; i = 2
+        while i < len(a):  # --enable/--disable no llevan valor
+            if a[i] in ("--enable", "--disable"): d[a[i]] = True; i += 1
+            else: d[a[i]] = a[i+1] if i+1 < len(a) else ""; i += 2
+        s["natnets"].append({"name": d["--netname"], "cidr": d["--network"], "dhcp": d.get("--dhcp") == "on", "enabled": "--disable" not in a, "rules": []})
         save(s); return
     print("VBoxManage: unknown " + " ".join(a), file=sys.stderr); sys.exit(1)
 

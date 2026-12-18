@@ -26,7 +26,7 @@ import (
 )
 
 // version es var para poder probar actualizaciones con -ldflags "-X main.version=…".
-var version = "4.9.4"
+var version = "4.9.5"
 
 func main() {
 	if tok := os.Getenv("MAPAVBOX_ASKPASS"); tok != "" && len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
