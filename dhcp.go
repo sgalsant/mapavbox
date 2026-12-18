@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -19,27 +20,70 @@ type DHCPServer struct {
 	Enabled bool   `json:"enabled"`
 }
 
-// parseDHCPServers interpreta «VBoxManage list dhcpservers».
+// parseDHCPServers interpreta «VBoxManage list dhcpservers». Formatos:
+//
+//	6.1 y posteriores: «Dhcpd IP», «LowerIPAddress», «Global Configuration:» con opciones «3/legacy: …».
+//	6.0 y anteriores:  «IP», «lowerIPAddress», «Global options:» con opciones «3:…».
+//
+// Solo se toma la puerta de enlace (opción 3) de la configuración global, no la de grupos o máquinas.
 func parseDHCPServers(out string) []DHCPServer {
 	res := []DHCPServer{}
-	for _, b := range parseBlocks(out) {
-		name := b["NetworkName"]
-		if name == "" {
+	var cur *DHCPServer
+	global := false
+	optRe := regexp.MustCompile(`^(\d+)(?:/[A-Za-z]+)?:\s*(.*)$`)
+	for _, line := range strings.Split(out, "\n") {
+		t := strings.TrimSpace(strings.TrimRight(line, "\r"))
+		if t == "" {
 			continue
 		}
-		d := DHCPServer{Network: name, IP: b["Dhcpd IP"], Mask: b["NetworkMask"], Lower: b["LowerIPAddress"], Upper: b["UpperIPAddress"], Enabled: yes(b["Enabled"])}
-		if d.IP == "" {
-			d.IP = b["IP"]
-		}
-		for k, v := range b { // opción 3 (router) en cualquiera de sus formas: «3/legacy», «3/user», «3»…
-			if k == "3" || strings.HasPrefix(k, "3/") {
-				d.Gateway = strings.TrimSpace(v)
+		if m := optRe.FindStringSubmatch(t); m != nil {
+			if cur != nil && global && m[1] == "3" {
+				cur.Gateway = strings.TrimSpace(m[2])
 			}
+			continue
 		}
-		res = append(res, d)
+		i := strings.Index(t, ":")
+		if i < 0 {
+			continue
+		}
+		k, v := strings.ToLower(strings.TrimSpace(t[:i])), strings.TrimSpace(t[i+1:])
+		switch k {
+		case "networkname":
+			res = append(res, DHCPServer{Network: v})
+			cur, global = &res[len(res)-1], false
+		case "dhcpd ip", "ip":
+			if cur != nil {
+				cur.IP = v
+			}
+		case "networkmask":
+			if cur != nil {
+				cur.Mask = v
+			}
+		case "loweripaddress":
+			if cur != nil {
+				cur.Lower = v
+			}
+		case "upperipaddress":
+			if cur != nil {
+				cur.Upper = v
+			}
+		case "enabled":
+			if cur != nil {
+				cur.Enabled = yes(v)
+			}
+		case "global configuration", "global options":
+			global = true
+		case "groups", "individual configs", "individual configuration", "group", "config", "vm":
+			global = false
+		}
 	}
 	return res
 }
+
+// dhcpUnset: VirtualBox deja a veces un servidor «vacío» (0.0.0.0) al crear una red interna desde la GUI.
+func dhcpUnset(d DHCPServer) bool { return d.IP == "" || d.IP == "0.0.0.0" }
+
+const hostOnlyPrefix = "HostInterfaceNetworking-"
 
 func ip4(s string) (uint32, bool) {
 	ip := net.ParseIP(strings.TrimSpace(s)).To4()
@@ -115,6 +159,9 @@ func handleDHCP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a = []string{"dhcpserver", "remove", "--network=" + name}
+		if oldDHCPSyntax() {
+			a[2] = "--netname=" + name
+		}
 	case "set":
 		d := c.DHCPServer
 		d.Network, d.Gateway = name, strings.TrimSpace(d.Gateway)
@@ -122,12 +169,26 @@ func handleDHCP(w http.ResponseWriter, r *http.Request) {
 			errJSON(w, err, nil)
 			return
 		}
+		if err := checkHostOnlyDHCP(d); err != nil {
+			errJSON(w, err, nil)
+			return
+		}
 		verb := "add"
 		if cur != nil {
 			verb = "modify"
 		}
+		en := map[bool]string{true: "--enable", false: "--disable"}[d.Enabled]
+		if oldDHCPSyntax() { // VirtualBox 6.0 o anterior: otras opciones y sin opciones DHCP
+			if d.Gateway != "" {
+				errJSON(w, errors.New("tu VirtualBox ("+hostInfoCached().Version+") no permite anunciar la puerta de enlace desde VBoxManage; déjala vacía o actualiza a la 6.1 o posterior"), nil)
+				return
+			}
+			a = []string{"dhcpserver", verb, "--netname=" + name, "--ip=" + d.IP, "--netmask=" + d.Mask,
+				"--lowerip=" + d.Lower, "--upperip=" + d.Upper, en}
+			break
+		}
 		a = []string{"dhcpserver", verb, "--network=" + name, "--server-ip=" + d.IP, "--netmask=" + d.Mask,
-			"--lower-ip=" + d.Lower, "--upper-ip=" + d.Upper, map[bool]string{true: "--enable", false: "--disable"}[d.Enabled]}
+			"--lower-ip=" + d.Lower, "--upper-ip=" + d.Upper, en}
 		if d.Gateway != "" {
 			a = append(a, "--global", "--set-opt=3", d.Gateway)
 		} else if cur != nil && cur.Gateway != "" {
@@ -143,4 +204,40 @@ func handleDHCP(w http.ResponseWriter, r *http.Request) {
 		defer invalidateHostCache()
 	}
 	runPlan(w, [][]string{a}, "", c.DryRun)
+}
+
+// oldDHCPSyntax: antes de la 6.1, «dhcpserver» usaba --netname, --ip, --lowerip y --upperip.
+func oldDHCPSyntax() bool {
+	v := hostInfoCached().Version
+	return v != "" && newerVersion(strings.SplitN(v, "r", 2)[0], "6.1")
+}
+
+// checkHostOnlyDHCP: en una red solo-anfitrión el PC ya tiene una IP (192.168.56.1 normalmente);
+// el servidor y el rango deben estar en su red y no pueden usar esa IP.
+func checkHostOnlyDHCP(d DHCPServer) error {
+	if !strings.HasPrefix(d.Network, hostOnlyPrefix) {
+		return nil
+	}
+	for _, h := range hostInfoCached().HostOnly {
+		if h.Network != d.Network {
+			continue
+		}
+		pc, ok1 := ip4(h.IP)
+		mask, ok2 := ip4(h.Mask)
+		if !ok1 || !ok2 || mask == 0 {
+			return nil
+		}
+		srv, _ := ip4(d.IP)
+		lo, _ := ip4(d.Lower)
+		hi, _ := ip4(d.Upper)
+		switch {
+		case srv&mask != pc&mask:
+			return errors.New("el servidor DHCP debe estar en la red del adaptador del PC (" + h.IP + " / " + h.Mask + ")")
+		case srv == pc:
+			return errors.New("la IP del servidor no puede ser " + h.IP + ": es la del PC en esta red")
+		case pc >= lo && pc <= hi:
+			return errors.New("el rango no puede incluir " + h.IP + ", que es la IP del PC en esta red")
+		}
+	}
+	return nil
 }

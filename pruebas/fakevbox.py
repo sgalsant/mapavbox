@@ -35,7 +35,8 @@ def default():
     return {"vms": vms,
             "natnets": [{"name": "NatNetwork", "cidr": "10.0.2.0/24", "dhcp": True}],
             "bridged": ["Intel(R) Ethernet Connection I219-V", "Intel(R) Wi-Fi 6 AX201"],
-            "hostonly": ["VirtualBox Host-Only Ethernet Adapter"]}
+            "hostonly": ["VirtualBox Host-Only Ethernet Adapter"],
+            "dhcp": [{"network": "HostInterfaceNetworking-VirtualBox Host-Only Ethernet Adapter", "ip": "192.168.56.100", "mask": "255.255.255.0", "lower": "192.168.56.101", "upper": "192.168.56.254", "enabled": True}]}
 
 def load():
     if os.path.exists(STATE):
@@ -93,7 +94,7 @@ def main(a):
         return
     if a[:2] == ["list", "hostonlyifs"]:
         for b in s["hostonly"]:
-            print(f"Name:            {b}\nGUID:            y\nDHCP:            Disabled\nIPAddress:       192.168.56.1\nNetworkMask:     255.255.255.0\nStatus:          Up\n")
+            print(f"Name:            {b}\nGUID:            y\nDHCP:            Disabled\nIPAddress:       192.168.56.1\nNetworkMask:     255.255.255.0\nStatus:          Up\nVBoxNetworkName: HostInterfaceNetworking-{b}\n")
         return
     if a[:2] == ["list", "natnetworks"]:
         for n in s["natnets"]:

@@ -13,6 +13,7 @@ type HostIf struct {
 	IP       string `json:"ip,omitempty"`
 	Mask     string `json:"mask,omitempty"`
 	Wireless bool   `json:"wireless,omitempty"`
+	Network  string `json:"network,omitempty"` // solo-anfitrión: nombre interno (HostInterfaceNetworking-…), el de su DHCP
 }
 
 type NatNet struct {
@@ -95,7 +96,11 @@ func hostInfo() HostInfo {
 				if b["Name"] == "" {
 					continue
 				}
-				h.HostOnly = append(h.HostOnly, HostIf{Name: b["Name"], Status: b["Status"], IP: b["IPAddress"], Mask: b["NetworkMask"]})
+				nw := b["VBoxNetworkName"]
+				if nw == "" {
+					nw = hostOnlyPrefix + b["Name"]
+				}
+				h.HostOnly = append(h.HostOnly, HostIf{Name: b["Name"], Status: b["Status"], IP: b["IPAddress"], Mask: b["NetworkMask"], Network: nw})
 			}
 		}
 	}()

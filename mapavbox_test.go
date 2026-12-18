@@ -194,6 +194,33 @@ Enabled:        No
 	if len(l) != 2 || l[0].Network != "LAN" || l[0].Gateway != "192.168.10.1" || !l[0].Enabled || l[1].Enabled {
 		t.Fatalf("parse: %+v", l)
 	}
+	// VirtualBox 6.0: otros nombres, sin línea en blanco entre servidores y opciones «3:…».
+	old := parseDHCPServers(`NetworkName: HostInterfaceNetworking-VirtualBox Host-Only Ethernet Adapter
+IP: 192.168.56.100
+NetworkMask: 255.255.255.0
+lowerIPAddress: 192.168.56.101
+upperIPAddress: 192.168.56.254
+Enabled: Yes
+Global options:
+1:255.255.255.0
+3:192.168.56.1
+NetworkName: intnet
+IP: 0.0.0.0
+NetworkMask: 0.0.0.0
+lowerIPAddress: 0.0.0.0
+upperIPAddress: 0.0.0.0
+Enabled: No
+Global options:
+1:0.0.0.0
+`)
+	if len(old) != 2 || old[0].IP != "192.168.56.100" || old[0].Lower != "192.168.56.101" || old[0].Upper != "192.168.56.254" || old[0].Gateway != "192.168.56.1" || !old[0].Enabled || !dhcpUnset(old[1]) {
+		t.Fatalf("formato 6.0: %+v", old)
+	}
+	// Opciones de una máquina concreta: no son la puerta de enlace de toda la red.
+	vmo := parseDHCPServers("NetworkName: LAN\nDhcpd IP: 10.0.0.2\nGlobal Configuration:\n    3/user: 10.0.0.1\nIndividual Configs:\n  VM: kali\n    3/user: 10.0.0.254\n")
+	if len(vmo) != 1 || vmo[0].Gateway != "10.0.0.1" {
+		t.Fatalf("opciones individuales: %+v", vmo)
+	}
 	ok := DHCPServer{IP: "192.168.10.2", Mask: "255.255.255.0", Lower: "192.168.10.100", Upper: "192.168.10.200", Gateway: "192.168.10.1"}
 	if err := validDHCP(ok); err != nil {
 		t.Fatal(err)

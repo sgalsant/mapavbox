@@ -1,0 +1,46 @@
+# DHCP de VirtualBox en una red solo-anfitrión
+import asyncio, json
+from playwright.async_api import async_playwright
+ST="/tmp/fk/state.json"
+def st(): return json.load(open(ST))
+HO="HostInterfaceNetworking-VirtualBox Host-Only Ethernet Adapter"
+def ho(): return next((d for d in st().get("dhcp",[]) if d["network"]==HO), None)
+async def main():
+    s = st(); s["vms"][4]["nics"]["3"].update(type="hostonly", net="VirtualBox Host-Only Ethernet Adapter", mac="080027DD0003")
+    json.dump(s, open(ST,"w"))
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
+        pg = await b.new_page(viewport={"width":1440,"height":900})
+        errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("http://127.0.0.1:47815/"); await pg.wait_for_timeout(2600)
+        node = '[data-node="hostonly:VirtualBox Host-Only Ethernet Adapter"]'
+        print("1 insignia DHCP en el mapa:", await pg.locator(node+' text:has-text("DHCP")').count())
+        await pg.click(node+' text >> nth=1'); await pg.wait_for_timeout(600)
+        t = await pg.inner_text("#insp")
+        print("2 panel:", "192.168.56.101 – 192.168.56.254" in t, "| aviso propio DHCP:", "propio servidor DHCP" in t)
+        await pg.click("#dhcpEdit"); await pg.wait_for_timeout(700)
+        print("3 preview:", (await pg.inner_text("#dhPrev")).replace("\n"," | "))
+        await pg.fill("#dhLower", "192.168.56.1"); await pg.wait_for_timeout(600)
+        print("4 rango con la IP del PC:", await pg.inner_text("#dhPrev"), "| guardar desactivado:", await pg.is_disabled("#dhSave"))
+        await pg.fill("#dhLower", "192.168.56.101"); await pg.fill("#dhIP", "192.168.56.1"); await pg.wait_for_timeout(600)
+        print("5 servidor = IP del PC:", await pg.inner_text("#dhPrev"))
+        await pg.fill("#dhIP", "10.0.0.5"); await pg.fill("#dhMask","255.0.0.0"); await pg.fill("#dhLower","10.0.0.10"); await pg.fill("#dhUpper","10.0.0.20"); await pg.wait_for_timeout(600)
+        print("6 otra red:", await pg.inner_text("#dhPrev"))
+        await pg.fill("#dhIP", "192.168.56.100"); await pg.fill("#dhMask","255.255.255.0"); await pg.fill("#dhLower","192.168.56.101"); await pg.fill("#dhUpper","192.168.56.254")
+        await pg.click("#dhEn"); await pg.wait_for_timeout(700)
+        print("7 preview desactivar:", await pg.inner_text("#dhPrev"))
+        await pg.click("#dhSave"); await pg.wait_for_timeout(2300)
+        print("8 estado:", ho()["enabled"], "| insignia gris:", await pg.locator(node+' rect[fill="#94A3B8"]').count())
+        await pg.keyboard.press("Control+z"); await pg.wait_for_timeout(2500)
+        print("9 tras deshacer activado:", ho()["enabled"])
+        await pg.click("#dhcpDel"); await pg.wait_for_timeout(300); await pg.click("#dlgOk"); await pg.wait_for_timeout(2300)
+        print("10 quitado:", ho() is None, "| botón activar:", await pg.locator("#dhcpNew").count())
+        await pg.click("#dhcpNew"); await pg.wait_for_timeout(700)
+        print("11 propuesta:", [await pg.input_value(x) for x in ("#dhIP","#dhMask","#dhLower","#dhUpper")])
+        await pg.click("#dhCancel"); await pg.wait_for_timeout(300)
+        await pg.keyboard.press("Control+z"); await pg.wait_for_timeout(2500)
+        print("12 restaurado:", ho())
+        await pg.screenshot(path="/home/claude/shots/38-dhcp-soloanfitrion.png")
+        print("errors", errs)
+        await b.close()
+asyncio.run(main())

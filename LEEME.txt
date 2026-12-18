@@ -23,6 +23,24 @@ Qué hace
   ese PC, Red NAT inexistente, cable desconectado, IPs repetidas o en
   subredes distintas dentro de la misma red, 169.254.x.x (sin DHCP).
 
+Novedades 4.9.6
+- Servidor DHCP de VirtualBox también en las redes solo-anfitrión (antes,
+  solo en las redes internas). Al pulsar la red solo-anfitrión en el mapa:
+  · Se ve su DHCP (normalmente 192.168.56.100, reparte de la .101 a la
+    .254) y la insignia DHCP en el mapa (verde activado, gris desactivado).
+  · Se puede cambiar, desactivar, quitar o volver a activar, con el comando
+    VBoxManage a la vista y Deshacer (Ctrl+Z).
+  · Avisa de que hay que desactivarlo antes de montar un servidor DHCP
+    propio en esa red, para que no compitan.
+  · No deja usar la IP del PC (192.168.56.1) como servidor ni dentro del
+    rango, ni poner el servidor fuera de la red del adaptador.
+- Se leen bien los servidores DHCP de VirtualBox 6.0 y anteriores (otros
+  nombres de campo) y se usan sus opciones de VBoxManage.
+- La puerta de enlace se toma solo de la configuración global del DHCP, no
+  de la de una máquina concreta.
+- Los servidores DHCP «vacíos» (0.0.0.0) que crea VirtualBox se muestran
+  como «sin DHCP».
+
 Novedades 4.9.5
 - Redes NAT, revisadas y ampliadas. Al pulsar una Red NAT en el mapa:
   · Se ve su red, su puerta de enlace y DNS (la .1), si tiene DHCP y si
